@@ -23,6 +23,13 @@ uv sync
 gcloud auth application-default login
 ```
 
+## Prepare the articles
+
+```sh
+uv run python ingest/download.py   # WixQA into data/wixqa/
+uv run python ingest/build_kb.py   # data/html/ and data/metadata.jsonl
+```
+
 ## Data
 
 Articles and questions come from [WixQA](https://huggingface.co/datasets/Wix/WixQA) by Wix.com AI Research (MIT license). This project is not affiliated with Wix.

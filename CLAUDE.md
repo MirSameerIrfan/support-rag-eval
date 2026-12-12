@@ -9,6 +9,8 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv sync`: install dependencies
 - `uv run pytest`: run tests
 - `uv run ruff check .`: lint
+- `uv run python ingest/download.py`: download WixQA to `data/wixqa/`
+- `uv run python ingest/build_kb.py`: build `data/html/` and `data/metadata.jsonl` (the bucket name is written into the metadata, so rerun with `--bucket` if it changes)
 
 ## Rules
 
@@ -25,4 +27,4 @@ Subsets: `wix_kb_corpus` (6,221), `wixqa_expertwritten` (200), `wixqa_simulated`
 
 Corpus columns: `id`, `url`, `title`, `contents` (plain text), `html_content`, `article_type`. Question columns: `question`, `answer`, `article_ids`.
 
-Build the HTML files from `html_content`, not `contents`: it keeps the `h2`, list and table tags that the layout parser splits on. It almost always omits the title, so add `title` as an `h1`.
+The HTML files are built from `html_content`, not `contents`. Both hold the same text, but `contents` runs sentences together and has no tags for the layout parser to split on. `html_content` almost always omits the title, so `build_kb.py` adds it as an `h1`. 29 articles are a title with no body.
