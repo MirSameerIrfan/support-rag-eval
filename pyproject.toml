@@ -5,6 +5,7 @@ description = "Evaluation harness for a support bot that answers from the Wix he
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "beautifulsoup4>=4.13",
     "datasets>=5.2",
     "google-cloud-discoveryengine>=0.20",
     "google-cloud-storage>=3.18",
@@ -21,7 +22,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["ingest"]
 
 [tool.ruff]
 line-length = 120

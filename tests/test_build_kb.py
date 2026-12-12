@@ -1,8 +1,7 @@
 import json
 
+from build_kb import to_html, to_metadata
 from google.cloud import discoveryengine_v1 as discoveryengine
-
-from ingest.build_kb import to_html, to_metadata
 
 ARTICLE = {
     "id": "8" * 64,
@@ -16,7 +15,7 @@ ARTICLE = {
 def test_html_adds_escaped_title_and_keeps_body():
     page = to_html(ARTICLE)
     assert "<h1>Using &lt;head&gt; &amp; Meta Tags</h1>" in page
-    assert ARTICLE["html_content"] in page
+    assert "<h2>Step 1</h2><ol><li>Open Settings</li></ol>" in page
 
 
 def test_metadata_is_a_valid_document_with_the_wixqa_id():

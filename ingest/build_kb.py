@@ -11,6 +11,8 @@ import shutil
 from html import escape
 from pathlib import Path
 
+from clean_html import clean_html
+
 DATA = Path(__file__).parents[1] / "data"
 DEFAULT_BUCKET = "support-rag-eval-kb"
 
@@ -20,7 +22,7 @@ def to_html(article):
     title = escape(article["title"])
     return (
         f'<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8"><title>{title}</title></head>\n'
-        f"<body>\n<h1>{title}</h1>\n{article['html_content']}\n</body>\n</html>\n"
+        f"<body>\n<h1>{title}</h1>\n{clean_html(article['html_content'])}\n</body>\n</html>\n"
     )
 
 

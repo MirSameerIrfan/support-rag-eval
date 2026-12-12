@@ -11,6 +11,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run ruff check .`: lint
 - `uv run python ingest/download.py`: download WixQA to `data/wixqa/`
 - `uv run python ingest/build_kb.py`: build `data/html/` and `data/metadata.jsonl` (the bucket name is written into the metadata, so rerun with `--bucket` if it changes)
+- `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 
 ## Rules
 
@@ -27,4 +28,6 @@ Subsets: `wix_kb_corpus` (6,221), `wixqa_expertwritten` (200), `wixqa_simulated`
 
 Corpus columns: `id`, `url`, `title`, `contents` (plain text), `html_content`, `article_type`. Question columns: `question`, `answer`, `article_ids`.
 
-The HTML files are built from `html_content`, not `contents`. Both hold the same text, but `contents` runs sentences together and has no tags for the layout parser to split on. `html_content` almost always omits the title, so `build_kb.py` adds it as an `h1`. 29 articles are a title with no body.
+The HTML files are built from `html_content`, not `contents`. Both hold the same text, but `contents` runs sentences together and has no tags for the layout parser to split on. `build_kb.py` adds the title as an `h1`, since `html_content` almost always omits it. 29 articles are a title with no body.
+
+`clean_html.py` turns collapsible titles and tab names into headings. Without it the parser glues FAQ questions to their answers, and tabbed steps (such as Wix Editor and Studio Editor) lose which tab they belong to. Text must stay unchanged apart from where tab names sit.
