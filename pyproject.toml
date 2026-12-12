@@ -1,0 +1,24 @@
+[project]
+name = "support-rag-eval"
+version = "0.1.0"
+description = "Evaluation harness for a support bot that answers from the Wix help center"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=5.2",
+    "google-cloud-discoveryengine>=0.20",
+    "google-cloud-storage>=3.18",
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

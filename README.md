@@ -1,0 +1,28 @@
+# support-rag-eval
+
+A support bot that answers from the Wix help center, and a Python harness that tests it on questions with known answers.
+
+**Status:** setting up. No results yet.
+
+## Layout
+
+| Folder | Contents |
+| --- | --- |
+| `data/` | Downloaded WixQA dataset (gitignored) |
+| `ingest/` | Scripts to prepare and upload the articles |
+| `eval/` | Harness, configs, test sets and results |
+| `app/` | React chat demo and scorecard |
+| `docs/` | Findings and failure write-ups |
+
+## Setup
+
+Needs [uv](https://docs.astral.sh/uv/) and the [gcloud CLI](https://cloud.google.com/sdk/docs/install).
+
+```sh
+uv sync
+gcloud auth application-default login
+```
+
+## Data
+
+Articles and questions come from [WixQA](https://huggingface.co/datasets/Wix/WixQA) by Wix.com AI Research (MIT license). This project is not affiliated with Wix.

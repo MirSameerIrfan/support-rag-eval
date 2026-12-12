@@ -1,0 +1,28 @@
+# Downloaded WixQA data and generated HTML
+data/
+
+# Raw request/response logs (large, one line per API call)
+eval/runs/
+
+# Personal planning notes: budget and posting schedule
+docs/plan.md
+
+# Credentials
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+.DS_Store
+.claude/settings.local.json
