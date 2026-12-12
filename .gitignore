@@ -4,7 +4,7 @@ data/
 # Raw request/response logs (large, one line per API call)
 eval/runs/
 
-# Personal planning notes: budget and posting schedule
+# Personal planning notes
 docs/plan.md
 
 # Credentials

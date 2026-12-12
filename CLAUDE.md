@@ -16,7 +16,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - **Tune on the tuning set only.** The final test set (ExpertWritten + unanswerables) runs once, in Step 4.2. Don't use it to choose settings.
 - **One change per experiment.** Every config differs from `baseline` in one setting, until `best`.
 - **`answer.py` is the only Python caller of the Answer API.** It logs every call to `eval/runs/`.
-- **API calls cost money.** Only Discovery Engine usage is covered by the credit, which expires Feb 27, 2027. Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
+- **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
 
 ## WixQA
