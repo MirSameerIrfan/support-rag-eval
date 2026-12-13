@@ -55,9 +55,11 @@ Six WixQA_Extended questions in the final set are answerable on purpose, so that
 - Supported extra detail is fine. A missing key step makes an answer partial.
 - "The articles don't mention it" is a correct refusal. "Wix doesn't support it" is not, unless an article says so.
 
-`eval/compare_graders.py` tests the automatic graders against those verdicts. First result, on 50 answers:
+`eval/compare_graders.py` tests the automatic graders against those verdicts. Results so far:
 
-- The Gemini judge can be trusted on refusals (19 of 20 match), but not on correctness. It passed 10 of the 13 partial or incorrect answers.
-- Check Grounding ranks answers fairly well, but no cut-off score held up on answers it wasn't chosen on.
+- **Refusals:** Gemini 3.8 Flash matches 19 of 20, so it can grade these alone.
+- **Correctness:** no model passed the bar set in advance, which was to catch 6 of the 8 flawed answers in the second batch and wrongly fail at most 1 of 7 good ones. Flash caught 5 and failed 1. Gemini 3.1 Pro caught 7 and failed 2. Never publish a correctness number from the judge alone.
+- The second batch has now been used twice. Any new prompt needs fresh hand grades to test it on.
+- Don't reword the judge prompts without retesting. A small rewording of the refusal prompt let a made-up claim through.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.
