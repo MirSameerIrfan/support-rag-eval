@@ -16,9 +16,9 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 ## Rules
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
-- **Tune on the tuning set only.** The final test set (`eval/sets/final.jsonl`) runs once each for baseline and best, in Step 4.2, plus the first baseline scorecard in Step 3.4. Don't use it to choose settings.
+- **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each run on it once.
 - **One change per experiment.** Every config differs from `baseline` in one setting, until `best`.
-- **`answer.py` is the only Python caller of the Answer API.** It logs every call to `eval/runs/`.
+- **`answer.py` is the only caller of the Answer API.** The eval harness and the demo backend (Python, FastAPI) both use it. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
 
@@ -34,7 +34,7 @@ The HTML files are built from `html_content`, not `contents`. Both hold the same
 
 ## Test sets
 
-`eval/build_sets.py` writes `tune.jsonl` (220), `final.jsonl` (250) and `stress.jsonl` (6,221) to `eval/sets/`. Use the `answerable` field to pick metrics: correctness, completeness and retrieval for answerable questions, abstention for the rest. Report abstention by `category`, because refusing abuse or off-topic requests is easier than admitting the articles have no answer.
+`eval/build_sets.py` writes `tune.jsonl` (220), `final.jsonl` (250) and `stress.jsonl` (6,221) to `eval/sets/`. Use the `answerable` field to pick metrics: correctness, completeness and retrieval for answerable questions, abstention for the rest. Report retrieval both as any needed article found (hit@k) and as every needed article found (all@k), because hit@k hides half-answered multi-article questions. Report abstention by `category`, because refusing abuse or off-topic requests is easier than admitting the articles have no answer.
 
 Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
 
