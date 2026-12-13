@@ -13,6 +13,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/build_kb.py`: build `data/html/` and `data/metadata.jsonl` (the bucket name is written into the metadata, so rerun with `--bucket` if it changes)
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
+- `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
 
 ## Rules
 
@@ -22,6 +23,14 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - **`answer.py` is the only caller of the Answer API.** The eval harness and the demo backend (Python, FastAPI) both use it. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
+
+## Answer API
+
+- The limit is 10 answers a minute per project, so the runner has to pace itself. The 220 tuning questions take about 22 minutes.
+- Leave `ignore_low_relevance` set in every config. Unset means Google decides, not off.
+- It often splits a question into two or three searches and lists the results one search after the other. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
+- It declines in the answer text, with no skipped reason, so abstention has to be judged from the text.
+- A made-up claim can hide in a good overall support score. Check the score of each claim too.
 
 ## WixQA
 
@@ -38,5 +47,11 @@ The HTML files are built from `html_content`, not `contents`. Both hold the same
 `eval/build_sets.py` writes `tune.jsonl` (220), `final.jsonl` (250) and `stress.jsonl` (6,221) to `eval/sets/`. Use the `answerable` field to pick metrics: correctness, completeness and retrieval for answerable questions, abstention for the rest. Report retrieval both as any needed article found (hit@k) and as every needed article found (all@k), because hit@k hides half-answered multi-article questions. Report abstention by `category`, because refusing abuse or off-topic requests is easier than admitting the articles have no answer.
 
 Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
+
+`eval/hand_grades.jsonl` holds the user's own verdicts, with reasons. Any automatic grader has to agree with them before its scores count. The rules they follow:
+
+- The articles decide, not the expert answer. Some expert answers contradict their own article or list the wrong one.
+- Supported extra detail is fine. A missing key step makes an answer partial.
+- "The articles don't mention it" is a correct refusal. "Wix doesn't support it" is not, unless an article says so.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.

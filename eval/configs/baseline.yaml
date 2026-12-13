@@ -1,0 +1,20 @@
+# The "before" setup. Every experiment changes one line of this.
+# Citations and support scores are always on, because the metrics need them.
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 10
+
+# Lets the model reword or split the question before searching.
+rephrase: true
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: false
+
+# Extra instructions for the model.
+preamble: null

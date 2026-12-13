@@ -2,7 +2,7 @@
 
 A support bot that answers from the Wix help center, and a Python harness that tests it on questions with known answers.
 
-**Status:** setting up. No results yet.
+**Status:** the basic bot works. Scoring is next, so there are no published results yet.
 
 ## Layout
 
@@ -41,6 +41,14 @@ Then create the search app that answers questions from it:
 ```sh
 uv run python ingest/create_app.py wix-kb-500
 ```
+
+## Ask a question
+
+```sh
+uv run python eval/answer.py "How do I connect a domain I already own?"
+```
+
+Settings are in `eval/configs/baseline.yaml`. Every call is logged to `eval/runs/`.
 
 ## Build the test sets
 
