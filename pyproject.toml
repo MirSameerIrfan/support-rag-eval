@@ -22,7 +22,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["ingest"]
+pythonpath = ["ingest", "eval"]
 
 [tool.ruff]
 line-length = 120

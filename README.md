@@ -36,6 +36,12 @@ After uploading `data/html/` to a Cloud Storage bucket, create a data store. Thi
 uv run python ingest/create_store.py wix-kb-500 --chunk-size 500
 ```
 
+## Build the test sets
+
+```sh
+uv run python eval/build_sets.py   # tune, final and stress sets in eval/sets/
+```
+
 ## Data
 
-Articles and questions come from [WixQA](https://huggingface.co/datasets/Wix/WixQA) by Wix.com AI Research (MIT license). This project is not affiliated with Wix.
+Articles and questions come from [WixQA](https://huggingface.co/datasets/Wix/WixQA) by Wix.com AI Research (MIT license). Some out-of-scope questions come from [WixQA_Extended](https://huggingface.co/datasets/jniechcial/WixQA_Extended) (MIT license). This project is not affiliated with Wix.

@@ -16,7 +16,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 ## Rules
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
-- **Tune on the tuning set only.** The final test set (ExpertWritten + unanswerables) runs once, in Step 4.2. Don't use it to choose settings.
+- **Tune on the tuning set only.** The final test set (`eval/sets/final.jsonl`) runs once each for baseline and best, in Step 4.2, plus the first baseline scorecard in Step 3.4. Don't use it to choose settings.
 - **One change per experiment.** Every config differs from `baseline` in one setting, until `best`.
 - **`answer.py` is the only Python caller of the Answer API.** It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
@@ -31,3 +31,11 @@ Corpus columns: `id`, `url`, `title`, `contents` (plain text), `html_content`, `
 The HTML files are built from `html_content`, not `contents`. Both hold the same text, but `contents` runs sentences together and has no tags for the layout parser to split on. `build_kb.py` adds the title as an `h1`, since `html_content` almost always omits it. 29 articles are a title with no body.
 
 `clean_html.py` turns collapsible titles and tab names into headings. Without it the parser glues FAQ questions to their answers, and tabbed steps (such as Wix Editor and Studio Editor) lose which tab they belong to. Text must stay unchanged apart from where tab names sit.
+
+## Test sets
+
+`eval/build_sets.py` writes `tune.jsonl` (220), `final.jsonl` (250) and `stress.jsonl` (6,221) to `eval/sets/`. Use the `answerable` field to pick metrics: correctness, completeness and retrieval for answerable questions, abstention for the rest. Report abstention by `category`, because refusing abuse or off-topic requests is easier than admitting the articles have no answer.
+
+Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
+
+Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.

@@ -4,6 +4,9 @@ data/
 # Raw request/response logs (large, one line per API call)
 eval/runs/
 
+# Large and rebuilt by eval/build_sets.py
+eval/sets/stress.jsonl
+
 # Personal planning notes
 docs/plan.md
 

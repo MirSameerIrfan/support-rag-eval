@@ -1,0 +1,129 @@
+# Unanswerable questions written for this project. Edit freely, then run:
+#   uv run python eval/build_sets.py
+#
+# set:      tune (20) or final (10), assigned at random within each category
+# category: missing_feature   sounds like a normal Wix task, but no article covers it
+#           missing_fact      the topic is covered, but not the fact being asked for
+#           account_specific  only someone with access to the account could answer
+# why:      the closest the articles come, checked against all 6,221 on 2026-12-12
+
+- set: tune
+  category: missing_feature
+  question: 'How do I sync my class schedule between Wix Bookings and Mindbody so both show the same times?'
+  why: 'Mindbody is never mentioned. Calendar sync articles cover Google, Apple and Microsoft only.'
+- set: tune
+  category: missing_feature
+  question: 'how do I get my Wix blog posts to show up in Apple News'
+  why: 'Apple News is never mentioned. Only social sharing and RSS are covered.'
+- set: tune
+  category: missing_feature
+  question: 'How do I track my store inventory with RFID tags?'
+  why: 'RFID is never mentioned. Only barcodes and SKUs are covered.'
+- set: tune
+  category: missing_feature
+  question: 'My branded app is live on Apple and Google. How do I also publish it to the Amazon Appstore for Fire tablets?'
+  why: 'Branded App articles only cover Apple and Google.'
+- set: tune
+  category: missing_feature
+  question: 'Is Wix FERPA compliant? I''m building a site for a school and we''d store student records.'
+  why: 'FERPA is never mentioned. The schools article is about lesson plans and discounts, and HIPAA is a different law.'
+- set: tune
+  category: missing_feature
+  question: 'How do I connect ticketmaster so the tickets I sell there show in Wix Events'
+  why: 'Ticketmaster is never mentioned.'
+- set: tune
+  category: missing_feature
+  question: 'How do I manage consignment sellers in Wix Stores and pay each one their share automatically?'
+  why: 'No article covers consignment or several sellers sharing one store.'
+- set: tune
+  category: missing_feature
+  question: 'My company already has a training course as a SCORM package. How do I import it into Wix Online Programs?'
+  why: 'SCORM is never mentioned. Articles only cover building a program inside Wix.'
+- set: tune
+  category: missing_feature
+  question: 'How do I run a GraphQL query against my CMS collections?'
+  why: 'GraphQL is never mentioned.'
+- set: tune
+  category: missing_feature
+  question: 'how do i get Signal messages into my wix inbox like i do with whatsapp'
+  why: 'Signal is never mentioned as an Inbox channel.'
+- set: tune
+  category: missing_feature
+  question: 'How do I publish my Wix online program to Udemy as well so I can sell it in both places?'
+  why: 'Udemy and other course marketplaces are never mentioned.'
+- set: tune
+  category: missing_fact
+  question: 'how long does the battery last on the wix card reader, i have a market stall all day'
+  why: 'Articles say it turns off after 10 idle hours and disconnects below 25% charge, but never give the battery life.'
+- set: tune
+  category: missing_fact
+  question: 'Is the Wix card reader waterproof? I sell at outdoor markets and it rains a lot.'
+  why: 'No article covers water resistance.'
+- set: tune
+  category: missing_fact
+  question: 'how much CO2 does my wix website produce per visit'
+  why: 'No article covers carbon emissions.'
+- set: tune
+  category: missing_fact
+  question: 'What are the exact dimensions and weight of the Wix POS terminal? I need to build a counter for it.'
+  why: 'The hardware articles give no size or weight.'
+- set: tune
+  category: account_specific
+  question: 'a wix agent promised me a 50% refund on the phone on tuesday, can you process it now'
+  why: 'Needs someone with access to the account.'
+- set: tune
+  category: account_specific
+  question: 'Who from Wix logged in to my site last night? I saw a login I don''t recognise from your support team.'
+  why: 'Needs access to the login history.'
+- set: tune
+  category: account_specific
+  question: 'when is the specialist who took over my ticket going to call me back'
+  why: 'Needs access to the support ticket.'
+- set: tune
+  category: account_specific
+  question: 'my wix payments application was rejected, what exactly was wrong with the documents i sent'
+  why: 'Needs access to the application. Articles only give general document guidelines.'
+- set: tune
+  category: account_specific
+  question: 'is my site going to be picked for the wix showcase this month, i applied 3 weeks ago'
+  why: 'Articles say you can submit a site, but not who gets picked.'
+- set: final
+  category: missing_feature
+  question: 'how do i accept EBT / SNAP cards in my wix online grocery store'
+  why: 'EBT and SNAP are never mentioned.'
+- set: final
+  category: missing_feature
+  question: 'where do i turn on passkeys for logging in to my wix account'
+  why: 'Passkeys are never mentioned. 2-step verification is a different feature.'
+- set: final
+  category: missing_feature
+  question: 'How do I run a raffle in Wix Events and have it pick a random winner from the ticket holders?'
+  why: 'Raffles are never mentioned. Only exporting the guest list is covered.'
+- set: final
+  category: missing_feature
+  question: 'How do I set up an Alexa skill that reads out my latest Wix blog posts?'
+  why: 'Alexa is never mentioned.'
+- set: final
+  category: missing_feature
+  question: 'How do I let members log in to my site with Face ID?'
+  why: 'Face ID and biometrics are never mentioned for site members.'
+- set: final
+  category: missing_feature
+  question: 'How do I deploy my Velo backend code from a Docker container?'
+  why: 'Docker is never mentioned. Git integration and the Wix CLI are, but not containers.'
+- set: final
+  category: missing_fact
+  question: 'How long does it take on average for a new Wix site to reach 1,000 visitors a month?'
+  why: 'Analytics articles explain the reports but give no typical figures.'
+- set: final
+  category: missing_fact
+  question: 'which wix template gets the most sales for jewelry shops'
+  why: 'No article compares sales by template.'
+- set: final
+  category: missing_fact
+  question: 'What email open rate should a restaurant expect from Wix email marketing campaigns?'
+  why: 'The low engagement article gives tips but no typical rate.'
+- set: final
+  category: missing_fact
+  question: 'How many websites did Wix take down for scams last year?'
+  why: 'No article gives figures on removed sites.'
