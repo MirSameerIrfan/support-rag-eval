@@ -14,6 +14,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
 - `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
+- `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
 
 ## Rules
@@ -49,7 +50,7 @@ The HTML files are built from `html_content`, not `contents`. Both hold the same
 
 Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
 
-`eval/hand_grades.jsonl` holds the user's own verdicts on 50 answers, with reasons (AI only polished the wording). Any automatic grader has to agree with them before its scores count. The rules they follow:
+`eval/hand_grades.jsonl` holds the user's own verdicts on 80 answers, with reasons (AI only polished the wording). Batch 3 is the only one picked at random, so only it gives a fair accuracy number. Any automatic grader has to agree with them before its scores count. The rules they follow:
 
 - The articles decide, not the expert answer. Some expert answers contradict their own article or list the wrong one.
 - Supported extra detail is fine. A missing key step makes an answer partial.
@@ -58,8 +59,8 @@ Six WixQA_Extended questions in the final set are answerable on purpose, so that
 `eval/compare_graders.py` tests the automatic graders against those verdicts. Results so far:
 
 - **Refusals:** Gemini 3.8 Flash matches 19 of 20, so it can grade these alone.
-- **Correctness:** no model passed the bar set in advance, which was to catch 6 of the 8 flawed answers in the second batch and wrongly fail at most 1 of 7 good ones. Flash caught 5 and failed 1. Gemini 3.1 Pro caught 7 and failed 2. Never publish a correctness number from the judge alone.
-- The second batch has now been used twice. Any new prompt needs fresh hand grades to test it on.
+- **Correctness:** no model has passed. The bar on batch 3 was to catch 75% of flawed answers and wrongly fail at most 15% of good ones. Flash caught 6 of 7 but wrongly failed 4 of 23 (17%). Gemini 3.1 Pro also caught 6 and wrongly failed 9 (39%), so it's ruled out. Use Flash to compare setups, and hand grades for any published number.
+- Batches 2 and 3 have been used for testing. Any new prompt needs fresh hand grades to test it on.
 - Don't reword the judge prompts without retesting. A small rewording of the refusal prompt let a made-up claim through.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.

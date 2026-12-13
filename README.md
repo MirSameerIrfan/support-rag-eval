@@ -2,7 +2,7 @@
 
 A support bot that answers from the Wix help center, and a Python harness that tests it on questions with known answers.
 
-**Status:** the basic bot works. Scoring is next, so there are no published results yet.
+**Status:** the baseline is measured on the tuning set ([scorecard](docs/scorecard.md)). Experiments are next.
 
 ## Layout
 
@@ -60,7 +60,7 @@ uv run python eval/run_eval.py --config baseline --set tune
 
 Scores are saved to `eval/results/`.
 
-`eval/hand_grades.jsonl` holds 50 answers graded by hand. This checks how well the automatic graders agree with them:
+`eval/hand_grades.jsonl` holds 80 answers graded by hand. This checks how well the automatic graders agree with them:
 
 ```sh
 uv run python eval/compare_graders.py

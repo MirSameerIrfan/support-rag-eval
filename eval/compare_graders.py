@@ -91,12 +91,11 @@ def report(grader, cases, results):
             )
             for metric in ("correctness", "completeness")
         }
+    # The correctness prompts were written against batch 1 and compared on batch 2. Batch 3 is the fair test: it came
+    # later, and its questions were picked at random.
     groups = {
-        # The correctness prompts were written against the first batch, so only the second is a fair test of them.
-        "correctness, first batch": [c for c in answerable if c["grade"]["run_id"] == "smoke-baseline"],
-        "correctness, second batch": [c for c in answerable if c["grade"]["run_id"] != "smoke-baseline"],
-        "refusals": [case for case in cases if not case["question"]["answerable"]],
-    }
+        f"correctness, batch {batch}": [c for c in answerable if c["grade"]["batch"] == batch] for batch in (1, 2, 3)
+    } | {"refusals": [case for case in cases if not case["question"]["answerable"]]}
     return {name: agreement(group, results) for name, group in groups.items() if group}
 
 

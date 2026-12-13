@@ -1,16 +1,22 @@
 {
   "gemini-3.8-flash": {
-    "correctness, first batch": {
+    "correctness, batch 1": {
       "answers": 15,
       "flawed answers caught": "4 of 5",
       "good answers wrongly failed": "1 of 10",
       "kappa": 0.7
     },
-    "correctness, second batch": {
+    "correctness, batch 2": {
       "answers": 15,
       "flawed answers caught": "5 of 8",
       "good answers wrongly failed": "1 of 7",
       "kappa": 0.47
+    },
+    "correctness, batch 3": {
+      "answers": 30,
+      "flawed answers caught": "6 of 7",
+      "good answers wrongly failed": "4 of 23",
+      "kappa": 0.59
     },
     "refusals": {
       "answers": 20,
@@ -20,17 +26,29 @@
     }
   },
   "gemini-3.1-pro-preview": {
-    "correctness, first batch": {
+    "correctness, batch 1": {
       "answers": 15,
       "flawed answers caught": "5 of 5",
       "good answers wrongly failed": "2 of 10",
       "kappa": 0.73
     },
-    "correctness, second batch": {
+    "correctness, batch 2": {
       "answers": 15,
       "flawed answers caught": "7 of 8",
       "good answers wrongly failed": "2 of 7",
       "kappa": 0.59
+    },
+    "correctness, batch 3": {
+      "answers": 30,
+      "flawed answers caught": "6 of 7",
+      "good answers wrongly failed": "9 of 23",
+      "kappa": 0.33
+    },
+    "refusals": {
+      "answers": 20,
+      "flawed answers caught": "6 of 6",
+      "good answers wrongly failed": "1 of 14",
+      "kappa": 0.89
     }
   },
   "check-grounding": {
