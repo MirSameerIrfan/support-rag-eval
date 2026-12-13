@@ -36,6 +36,12 @@ After uploading `data/html/` to a Cloud Storage bucket, create a data store. Thi
 uv run python ingest/create_store.py wix-kb-500 --chunk-size 500
 ```
 
+Then create the search app that answers questions from it:
+
+```sh
+uv run python ingest/create_app.py wix-kb-500
+```
+
 ## Build the test sets
 
 ```sh

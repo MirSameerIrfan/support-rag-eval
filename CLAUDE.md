@@ -12,6 +12,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/download.py`: download WixQA to `data/wixqa/`
 - `uv run python ingest/build_kb.py`: build `data/html/` and `data/metadata.jsonl` (the bucket name is written into the metadata, so rerun with `--bucket` if it changes)
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
+- `uv run python ingest/create_app.py <store>`: create the search app for a data store
 
 ## Rules
 
