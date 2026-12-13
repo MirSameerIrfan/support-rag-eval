@@ -14,6 +14,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
 - `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
+- `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
 
 ## Rules
 
@@ -48,10 +49,15 @@ The HTML files are built from `html_content`, not `contents`. Both hold the same
 
 Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
 
-`eval/hand_grades.jsonl` holds the user's own verdicts, with reasons. Any automatic grader has to agree with them before its scores count. The rules they follow:
+`eval/hand_grades.jsonl` holds the user's own verdicts on 50 answers, with reasons (AI only polished the wording). Any automatic grader has to agree with them before its scores count. The rules they follow:
 
 - The articles decide, not the expert answer. Some expert answers contradict their own article or list the wrong one.
 - Supported extra detail is fine. A missing key step makes an answer partial.
 - "The articles don't mention it" is a correct refusal. "Wix doesn't support it" is not, unless an article says so.
+
+`eval/compare_graders.py` tests the automatic graders against those verdicts. First result, on 50 answers:
+
+- The Gemini judge can be trusted on refusals (19 of 20 match), but not on correctness. It passed 10 of the 13 partial or incorrect answers.
+- Check Grounding ranks answers fairly well, but no cut-off score held up on answers it wasn't chosen on.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.

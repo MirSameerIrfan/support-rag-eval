@@ -50,6 +50,22 @@ uv run python eval/answer.py "How do I connect a domain I already own?"
 
 Settings are in `eval/configs/baseline.yaml`. Every call is logged to `eval/runs/`.
 
+## Run an evaluation
+
+This shows the size and cost of a run. Add `--run` to start it. A stopped run carries on where it left off.
+
+```sh
+uv run python eval/run_eval.py --config baseline --set tune
+```
+
+Scores are saved to `eval/results/`.
+
+`eval/hand_grades.jsonl` holds 50 answers graded by hand. This checks how well the automatic graders agree with them:
+
+```sh
+uv run python eval/compare_graders.py
+```
+
 ## Build the test sets
 
 ```sh

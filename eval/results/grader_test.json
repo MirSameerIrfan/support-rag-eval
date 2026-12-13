@@ -1,0 +1,28 @@
+{
+  "judge, all": {
+    "answers": 50,
+    "same verdict": 39,
+    "same good or bad": 39,
+    "kappa, good or bad": 0.49
+  },
+  "judge, answerable": {
+    "answers": 30,
+    "same verdict": 20,
+    "same good or bad": 20,
+    "kappa, good or bad": 0.25
+  },
+  "judge, unanswerable": {
+    "answers": 20,
+    "same verdict": 19,
+    "same good or bad": 19,
+    "kappa, good or bad": 0.89
+  },
+  "judge, later 30": {
+    "answers": 30,
+    "same verdict": 22,
+    "same good or bad": 22,
+    "kappa, good or bad": 0.39
+  },
+  "check grounding correctness, good scores higher": 0.76,
+  "check grounding completeness, good scores higher": 0.81
+}

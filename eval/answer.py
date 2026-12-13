@@ -14,6 +14,7 @@ from itertools import zip_longest
 from pathlib import Path
 
 import yaml
+from google.api_core.exceptions import GoogleAPIError
 from google.cloud import discoveryengine_v1 as de
 
 EVAL = Path(__file__).parent
@@ -111,28 +112,36 @@ def client():
 
 
 def ask(question, config, run_id, question_id=None):
-    """Ask one question, add the call to eval/runs/<run_id>.jsonl and return the record."""
-    request = build_request(question, **config)
-    asked_at = datetime.now(UTC).isoformat(timespec="seconds")
-    start = time.perf_counter()
-    response = client().answer_query(request, timeout=TIMEOUT_SECONDS)
-    seconds = round(time.perf_counter() - start, 2)
+    """Ask one question, add the call to eval/runs/<run_id>.jsonl and return the record.
 
-    response = to_json(response)
+    Failed calls go to <run_id>.errors.jsonl, so the main log only ever holds answers.
+    """
+    request = build_request(question, **config)
     call = {
         "run_id": run_id,
         "question_id": question_id,
         "question": question,
-        "asked_at": asked_at,
-        "seconds": seconds,
+        "asked_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "config": config,
         "request": to_json(request),
-        "response": response,
     }
-    RUNS.mkdir(exist_ok=True)
-    with (RUNS / f"{run_id}.jsonl").open("a", encoding="utf-8") as log:
-        log.write(json.dumps(call, ensure_ascii=False) + "\n")
+    start = time.perf_counter()
+    try:
+        response = client().answer_query(request, timeout=TIMEOUT_SECONDS)
+    except GoogleAPIError as error:
+        seconds = round(time.perf_counter() - start, 2)
+        log(f"{run_id}.errors", call | {"seconds": seconds, "error": f"{type(error).__name__}: {error}"})
+        raise
+    seconds = round(time.perf_counter() - start, 2)
+    response = to_json(response)
+    log(run_id, call | {"seconds": seconds, "response": response})
     return to_record(response) | {"seconds": seconds}
+
+
+def log(name, call):
+    RUNS.mkdir(exist_ok=True)
+    with (RUNS / f"{name}.jsonl").open("a", encoding="utf-8") as file:
+        file.write(json.dumps(call, ensure_ascii=False) + "\n")
 
 
 def to_json(message):

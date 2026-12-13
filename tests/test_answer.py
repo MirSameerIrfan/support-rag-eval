@@ -1,5 +1,9 @@
+import json
+
+import answer
 import pytest
 from answer import build_request, load_config, to_record
+from google.api_core.exceptions import ResourceExhausted
 
 
 def reference(article_id):
@@ -76,3 +80,18 @@ def test_baseline_settings_reach_the_request():
 def test_misspelled_setting_fails():
     with pytest.raises(TypeError):
         build_request("hi", **load_config("baseline"), rephrased=True)
+
+
+def test_failed_call_is_logged_apart_from_answers(tmp_path, monkeypatch):
+    class BusyClient:
+        def answer_query(self, request, timeout):
+            raise ResourceExhausted("too many requests")
+
+    monkeypatch.setattr(answer, "RUNS", tmp_path)
+    monkeypatch.setattr(answer, "client", BusyClient)
+    with pytest.raises(ResourceExhausted):
+        answer.ask("hi", load_config("baseline"), "run", "q1")
+    assert not (tmp_path / "run.jsonl").exists()
+    call = json.loads((tmp_path / "run.errors.jsonl").read_text(encoding="utf-8"))
+    assert call["question_id"] == "q1"
+    assert "too many requests" in call["error"]
