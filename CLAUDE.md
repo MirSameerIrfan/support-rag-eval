@@ -14,6 +14,8 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
 - `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
+- `uv run python eval/compare_runs.py --config <name>`: compare an experiment with the baseline; add `--run` to judge the missing answers (costs money)
+- `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
 
@@ -21,7 +23,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
 - **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each run on it once.
-- **One change per experiment.** Every config differs from `baseline` in one setting, until `best`.
+- **One change per experiment.** Every config differs from `baseline` in one setting, until `best`. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
 - **`answer.py` is the only caller of the Answer API.** The eval harness and the demo backend (Python, FastAPI) both use it. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
@@ -29,6 +31,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 ## Answer API
 
 - The limit is 10 answers a minute per project, so the runner has to pace itself. The 220 tuning questions take about 22 minutes.
+- A `preamble` replaces Google's default instructions, it isn't added to them. It has to describe the whole task. It doesn't affect the search.
 - Leave `ignore_low_relevance` set in every config. Unset means Google decides, not off.
 - It often splits a question into two or three searches and lists the results one search after the other. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
 - It declines in the answer text, with no skipped reason, so abstention has to be judged from the text.
@@ -61,6 +64,7 @@ Six WixQA_Extended questions in the final set are answerable on purpose, so that
 - **Refusals:** Gemini 3.8 Flash matches 19 of 20, so it can grade these alone.
 - **Correctness:** no model has passed. The bar on batch 3 was to catch 75% of flawed answers and wrongly fail at most 15% of good ones. Flash caught 6 of 7 but wrongly failed 4 of 23 (17%). Gemini 3.1 Pro also caught 6 and wrongly failed 9 (39%), so it's ruled out. Use Flash to compare setups, and hand grades for any published number.
 - Batches 2 and 3 have been used for testing. Any new prompt needs fresh hand grades to test it on.
+- The judge writes a new checklist each time, so two nearly identical answers can get different verdicts. Read the answers that changed before believing a difference of a few.
 - Don't reword the judge prompts without retesting. A small rewording of the refusal prompt let a made-up claim through.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.

@@ -16,5 +16,5 @@ rephrase: true
 # Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
 ignore_low_relevance: false
 
-# Extra instructions for the model.
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
 preamble: null

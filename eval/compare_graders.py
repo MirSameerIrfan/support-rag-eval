@@ -9,13 +9,11 @@ Grades are logged to eval/runs/, so a stopped run carries on where it left off.
 import argparse
 import json
 from collections import Counter
-from pathlib import Path
 
 from answer import EVAL, RUNS, to_record
-from graders import article_text, check_grounding, judge_correctness, judge_refusal
+from graders import check_grounding, judge_correctness, judge_refusal, source_articles
 from run_eval import read_jsonl
 
-HTML = Path(__file__).parents[1] / "data" / "html"
 GOOD = {"correct", "correct abstention"}
 
 # Rough USD per answer, measured on the 50 hand-graded ones. Flash doubles in price on January 1, 2027.
@@ -33,8 +31,7 @@ def load_cases():
         question = questions[grade["question_id"]]
         calls = {call["question_id"]: call for call in read_jsonl(RUNS / f"{grade['run_id']}.jsonl")}
         cited = to_record(calls[question["id"]]["response"])["cited_ids"]
-        needed = dict.fromkeys([*question["article_ids"], *cited])
-        articles = [article_text((HTML / f"{i}.html").read_text(encoding="utf-8")) for i in needed]
+        articles = source_articles(question, cited)
         cases.append({"id": question["id"], "grade": grade, "question": question, "articles": articles})
     return cases
 

@@ -72,11 +72,15 @@ def main():
     parser.add_argument("--set", default="tune", choices=["tune"])
     parser.add_argument("--repeat", type=int, default=1, help="experiments run 3 times, because answers vary a little")
     parser.add_argument("--limit", type=int, help="only the first N questions")
+    parser.add_argument("--unanswerable", action="store_true", help="only the questions the articles can't answer")
     parser.add_argument("--run", action="store_true", help="ask the missing questions; without it nothing is spent")
     args = parser.parse_args()
 
     config = load_config(args.config)
-    questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")[: args.limit]
+    questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")
+    if args.unanswerable:
+        questions = [question for question in questions if not question["answerable"]]
+    questions = questions[: args.limit]
     run_id = f"{args.config}_{args.set}_{args.repeat}"
     done = logged_calls(run_id, config)
     missing = [question for question in questions if question["id"] not in done]

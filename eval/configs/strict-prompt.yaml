@@ -1,0 +1,26 @@
+# Experiment E3: baseline with a stricter prompt. Does it cut made-up answers, and does it start refusing questions the
+# articles do answer?
+#
+# Set before running it. Ask the 20 unanswerable questions first, and go on to the other 200 only if at least 3 more
+# of them are refused properly. Keep it only if, on top of that, the 45 judged answers lose at most 2 correct ones.
+#
+# Result: not kept. Proper refusals went from 13 to 20 of 20, but correct answers went from 29 to 25 of 45, and answers
+# that open with "the sources don't say" went from 8 to 43 of 200. It reads the articles too literally: it won't apply
+# the steps for moving any element to the language menu, because the article never names the language menu.
+
+app: wix-kb-500
+model: gemini-3.5-flash/answer_gen/v1
+max_results: 10
+rephrase: true
+ignore_low_relevance: false
+
+# This replaces Google's default instructions, so it has to describe the whole task. The first paragraph is the wording
+# Google's docs suggest. The rest is the experiment.
+preamble: |
+  Given a user query and a list of sources, write a response that cites individual sources as comprehensively as possible.
+
+  The sources are Wix help articles and the user is a Wix customer. Use only what the sources say:
+  - If the sources don't answer the question, say so in the first sentence. Then give any related help they do contain, and make clear that it isn't the answer.
+  - Only say that Wix lacks or doesn't support something if a source says so. If the sources are silent, say that they don't mention it.
+  - You can't see the customer's account, applications, tickets or logins. If the question depends on them, say that you can't check, and suggest contacting Wix Support. Don't guess.
+  - If the sources do answer the question, answer it fully and directly, without a warning about missing information.

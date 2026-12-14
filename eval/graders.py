@@ -9,12 +9,14 @@
 
 import functools
 import json
+from pathlib import Path
 
 from bs4 import BeautifulSoup
 from google import genai
 from google.cloud import discoveryengine_v1 as de
 
 PROJECT = "support-rag-eval"
+HTML = Path(__file__).parents[1] / "data" / "html"
 GROUNDING_CONFIG = f"projects/{PROJECT}/locations/global/groundingConfigs/default_grounding_config"
 
 # Not the model that writes the bot's answers, so it isn't marking its own work.
@@ -110,6 +112,12 @@ CHECK = fields(
 
 def article_text(html):
     return BeautifulSoup(html, "html.parser").get_text("\n", strip=True)
+
+
+def source_articles(question, cited_ids):
+    """What a judge gets to read: the articles the question needs, plus the ones the bot cited."""
+    needed = dict.fromkeys([*question["article_ids"], *cited_ids])
+    return [article_text((HTML / f"{i}.html").read_text(encoding="utf-8")) for i in needed]
 
 
 @functools.cache

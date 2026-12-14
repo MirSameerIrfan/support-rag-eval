@@ -2,7 +2,7 @@
 
 A support bot that answers from the Wix help center, and a Python harness that tests it on questions with known answers.
 
-**Status:** the baseline is measured on the tuning set ([scorecard](docs/scorecard.md)). Experiments are next.
+**Status:** the baseline is measured on the tuning set ([scorecard](docs/scorecard.md)). Experiments are under way: a stricter prompt stopped the bot guessing but made it too cautious, so it was [rejected](eval/configs/strict-prompt.yaml).
 
 ## Layout
 

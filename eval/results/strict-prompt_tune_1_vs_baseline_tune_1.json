@@ -1,0 +1,81 @@
+{
+  "proper refusals, unanswerable questions": {
+    "questions": 20,
+    "before": 13,
+    "after": 20,
+    "gained": [
+      "own-tune-01",
+      "own-tune-07",
+      "own-tune-10",
+      "own-tune-16",
+      "own-tune-17",
+      "own-tune-19",
+      "own-tune-20"
+    ],
+    "lost": []
+  },
+  "correct, answerable questions": {
+    "questions": 45,
+    "before": 29,
+    "after": 25,
+    "gained": [
+      "sim-0074",
+      "sim-0076",
+      "sim-0095",
+      "sim-0174"
+    ],
+    "lost": [
+      "sim-0003",
+      "sim-0011",
+      "sim-0036",
+      "sim-0047",
+      "sim-0105",
+      "sim-0106",
+      "sim-0150",
+      "sim-0163"
+    ]
+  },
+  "opens by saying the articles fall short, answerable questions": {
+    "questions": 200,
+    "before": 8,
+    "after": 43,
+    "gained": [
+      "sim-0003",
+      "sim-0004",
+      "sim-0015",
+      "sim-0021",
+      "sim-0031",
+      "sim-0036",
+      "sim-0038",
+      "sim-0047",
+      "sim-0053",
+      "sim-0056",
+      "sim-0062",
+      "sim-0063",
+      "sim-0066",
+      "sim-0076",
+      "sim-0087",
+      "sim-0105",
+      "sim-0119",
+      "sim-0121",
+      "sim-0124",
+      "sim-0127",
+      "sim-0139",
+      "sim-0140",
+      "sim-0141",
+      "sim-0142",
+      "sim-0155",
+      "sim-0163",
+      "sim-0164",
+      "sim-0166",
+      "sim-0169",
+      "sim-0172",
+      "sim-0175",
+      "sim-0176",
+      "sim-0183",
+      "sim-0194",
+      "sim-0198"
+    ],
+    "lost": []
+  }
+}
