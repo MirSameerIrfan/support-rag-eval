@@ -38,6 +38,15 @@ def read_jsonl(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
 
+def judged_questions(questions):
+    """The questions worth a first look: every unanswerable one, and the answerable ones with a hand grade.
+
+    Judging all 200 answerable questions would cost too much. Batch 1 is left out, because the judge was built on it.
+    """
+    hand_graded = {grade["question_id"] for grade in read_jsonl(EVAL / "hand_grades.jsonl") if grade["batch"] > 1}
+    return [question for question in questions if not question["answerable"] or question["id"] in hand_graded]
+
+
 def logged_calls(run_id, config):
     """Calls already made in this run, by question. Refuses to mix two sets of settings in one run."""
     calls = read_jsonl(RUNS / f"{run_id}.jsonl")
@@ -73,6 +82,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=1, help="experiments run 3 times, because answers vary a little")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--unanswerable", action="store_true", help="only the questions the articles can't answer")
+    parser.add_argument("--judged", action="store_true", help="only the questions that compare_runs.py judges")
     parser.add_argument("--run", action="store_true", help="ask the missing questions; without it nothing is spent")
     args = parser.parse_args()
 
@@ -80,6 +90,8 @@ def main():
     questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")
     if args.unanswerable:
         questions = [question for question in questions if not question["answerable"]]
+    if args.judged:
+        questions = judged_questions(questions)
     questions = questions[: args.limit]
     run_id = f"{args.config}_{args.set}_{args.repeat}"
     done = logged_calls(run_id, config)

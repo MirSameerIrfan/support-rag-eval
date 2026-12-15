@@ -35,6 +35,10 @@
       "sim-0163"
     ]
   },
+  "checklist items covered, answerable questions": {
+    "before": 0.711,
+    "after": 0.648
+  },
   "opens by saying the articles fall short, answerable questions": {
     "questions": 200,
     "before": 8,

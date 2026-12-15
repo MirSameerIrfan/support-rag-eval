@@ -1,3 +1,6 @@
+import json
+
+import compare_graders
 import graders
 from compare_graders import agreement, chance_good_scores_higher, kappa
 from graders import article_text
@@ -43,5 +46,32 @@ def test_checklist_is_written_without_seeing_the_bot_answer(monkeypatch):
     assert result["tokens"] == [30, 3]
 
 
+def test_a_reused_checklist_is_not_written_again(monkeypatch):
+    prompts = []
+
+    def fake_gemini(model, prompt, schema):
+        prompts.append(prompt)
+        return {"checks": [], "misleading": [], "solves": "yes"}, (20, 2)
+
+    monkeypatch.setattr(graders, "ask_gemini", fake_gemini)
+    earlier = {"goal": "cancel", "checklist": ["Click Cancel Plan"], "verdict": "partial", "solves": "partly"}
+    result = graders.judge_correctness({"question": "How do I cancel?"}, ["article"], "BOT ANSWER", plan=earlier)
+    assert len(prompts) == 1
+    assert "1. Click Cancel Plan" in prompts[0]
+    assert result["verdict"] == "correct"
+    assert result["solves"] == "yes"
+
+
 def test_article_text_drops_the_tags():
     assert article_text("<h1>Title</h1><p>Click <b>Save</b>.</p>").startswith("Title\nClick")
+
+
+def test_parallel_grading_logs_results_and_survives_a_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(compare_graders, "gemini", lambda: None)
+
+    def fail():
+        raise ValueError("busy")
+
+    path = tmp_path / "log.jsonl"
+    compare_graders.log_in_parallel({"a": lambda: {"verdict": "correct"}, "b": fail}, path)
+    assert [json.loads(line) for line in path.read_text().splitlines()] == [{"question_id": "a", "verdict": "correct"}]

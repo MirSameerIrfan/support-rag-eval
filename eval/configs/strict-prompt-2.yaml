@@ -1,0 +1,37 @@
+# Experiment E3, second try: baseline with a prompt that stays strict about guessing, but counts general steps as an answer.
+#
+# Set before running it. Start with 65 questions: the 20 unanswerable ones and the 45 judged ones. Go on to the other
+# 155 only if it passes all three, compared with the baseline:
+# - at least 3 more proper refusals (16 of 20)
+# - at most 2 fewer correct answers (27 of 45)
+# - at most 3 more answers that open with a gap (6 of 45)
+# Then keep it only if at most 10 more of all 200 answerable questions open with a gap (18).
+#
+# Result: stopped after the 65 questions. It passed on refusals (20 of 20) but failed the other two: 25 of 45 correct,
+# and 11 of 45 opening with a gap. The correct count is shaky, because the judge gave different verdicts for identical
+# checklist marks. Checklist items covered hardly moved (71% to 69%). The extra caution is clear, so it still fails.
+#
+# Blind hand picks on 15 pairs afterwards, including all 8 where only this version opens with a gap: baseline better in
+# 6, this version in 5, same in 4. So the caution costs less than the numbers above suggest. Worth another look, with
+# fresh hand picks, when the best config is put together in Step 4.1.
+
+app: wix-kb-500
+model: gemini-3.5-flash/answer_gen/v1
+max_results: 10
+rephrase: true
+ignore_low_relevance: false
+
+# This replaces Google's default instructions, so it has to describe the whole task. The first paragraph is the wording
+# Google's docs suggest. The rest is the experiment.
+preamble: |
+  Given a user query and a list of sources, write a response that cites individual sources as comprehensively as possible.
+
+  The sources are Wix help articles and the user is a Wix customer. Use only what the sources say.
+
+  First decide whether the sources answer the question. They do if their general steps, rules or limits cover the customer's case, even if they never name it. For example, steps for renaming any page also answer how to rename an About page.
+  - If they do, answer fully and directly. If something that matters is left open, say so at the end, not at the start.
+  - If they don't, say so in the first sentence. Then give any related help they do contain, and make clear that it isn't the answer.
+
+  Always:
+  - Only say that Wix lacks or doesn't support something if a source says so. If the sources are silent, say that they don't mention it.
+  - You can't see the customer's account, applications, tickets or logins. If only those could answer the question, say that you can't check, and suggest contacting Wix Support. Don't guess.

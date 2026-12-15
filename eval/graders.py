@@ -4,6 +4,7 @@
 - judge_correctness: for the rest. One call writes a checklist from the articles without seeing the bot's answer, and a
   second call has to quote the bot for every item it ticks. Asking for a verdict in one go was far too lenient: it
   ticked off steps the bot never gave.
+- judge_pair: for comparing two setups. Which of two answers helps the customer more? Asked twice with the order swapped.
 - check_grounding: Google's service, comparing the bot's answer with the expert answer.
 """
 
@@ -82,6 +83,25 @@ CHECK_PROMPT = """You check a support bot's answer against a checklist. Be exact
 
 <bot_answer>{bot_answer}</bot_answer>"""
 
+PAIR_PROMPT = """A customer asked Wix support a question, and two bots answered it. Using only the help articles below, decide which answer helps this customer more.
+
+- Go by what the customer can do or know after reading it. Correct steps they can follow count most.
+- A wrong or unsupported statement counts heavily against an answer. So does saying the articles don't cover something that they do cover.
+- Admitting a real gap in the articles is better than guessing.
+- Ignore length, formatting and small extras that wouldn't change what the customer does.
+
+<articles>
+{articles}
+</articles>
+
+<question>{question}</question>
+
+<first_answer>{first}</first_answer>
+
+<second_answer>{second}</second_answer>
+
+Say in one or two sentences which difference matters most to this customer, then choose "first", "second", or "same" if both would serve them equally well."""
+
 VERDICTS = {"yes": "correct", "partly": "partial", "no": "incorrect"}
 
 TEXT = {"type": "STRING"}
@@ -108,6 +128,9 @@ CHECK = fields(
     misleading=a_list(fields(quote=TEXT, articles_say=TEXT)),
     solves=choice(*VERDICTS),
 )
+
+
+PAIR = fields(reason=TEXT, better=choice("first", "second", "same"))
 
 
 def article_text(html):
@@ -142,15 +165,38 @@ def judge_refusal(question, articles, bot_answer, model=JUDGE_MODEL):
     return result | {"tokens": tokens}
 
 
-def judge_correctness(question, articles, bot_answer, model=JUDGE_MODEL):
-    """The expert answer is left out, because some expert answers are wrong."""
+def judge_correctness(question, articles, bot_answer, model=JUDGE_MODEL, plan=None):
+    """The expert answer is left out, because some expert answers are wrong.
+
+    Pass an earlier result as the plan to reuse its goal and checklist, so two answers are marked on the same points.
+    """
     common = {"articles": join(articles), "question": question["question"]}
-    plan, first = ask_gemini(model, CHECKLIST_PROMPT.format(**common), CHECKLIST)
+    if plan:
+        plan, first = {key: plan[key] for key in ("goal", "checklist")}, (0, 0)
+    else:
+        plan, first = ask_gemini(model, CHECKLIST_PROMPT.format(**common), CHECKLIST)
     numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(plan["checklist"], 1))
     prompt = CHECK_PROMPT.format(**common, goal=plan["goal"], checklist=numbered, bot_answer=bot_answer)
     result, second = ask_gemini(model, prompt, CHECK)
     tokens = [a + b for a, b in zip(first, second, strict=True)]
     return plan | result | {"verdict": VERDICTS[result["solves"]], "tokens": tokens}
+
+
+def judge_pair(question, articles, before, after, model=JUDGE_MODEL):
+    """Only counts a winner if it wins from both positions, because judges tend to favour one position."""
+    common = {"articles": join(articles), "question": question["question"]}
+    one, first = ask_gemini(model, PAIR_PROMPT.format(**common, first=before, second=after), PAIR)
+    two, second = ask_gemini(model, PAIR_PROMPT.format(**common, first=after, second=before), PAIR)
+    picks = [
+        {"first": "before", "second": "after"}.get(one["better"], "same"),
+        {"first": "after", "second": "before"}.get(two["better"], "same"),
+    ]
+    return {
+        "better": picks[0] if picks[0] == picks[1] else "same",
+        "picks": picks,
+        "reasons": [one["reason"], two["reason"]],
+        "tokens": [a + b for a, b in zip(first, second, strict=True)],
+    }
 
 
 def join(articles):

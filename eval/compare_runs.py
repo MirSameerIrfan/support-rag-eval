@@ -3,21 +3,21 @@
     uv run python eval/compare_runs.py --config strict-prompt          # show the cost and the comparison so far
     uv run python eval/compare_runs.py --config strict-prompt --run    # judge what's missing (costs money)
 
-Both runs are graded by the same judge, so its habits affect both sides. It is for comparing setups only: it hasn't
-earned the right to give an accuracy number. Verdicts are logged to eval/runs/, so a stopped run carries on.
+Both runs are graded by the same judge, with the checklist it wrote for the baseline, so both answers are marked on the
+same points. It is for comparing setups only: it hasn't earned the right to give an accuracy number. Verdicts are logged
+to eval/runs/, so a stopped run carries on.
 """
 
 import argparse
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 
 from answer import EVAL, RUNS, to_record
-from compare_graders import GOOD, GRADERS
-from graders import JUDGE_MODEL, gemini, judge_correctness, judge_refusal, source_articles
-from run_eval import RESULTS, read_jsonl
+from compare_graders import GOOD, GRADERS, log_in_parallel
+from graders import JUDGE_MODEL, judge_correctness, judge_refusal, source_articles
+from run_eval import RESULTS, judged_questions, read_jsonl
 
-AT_ONCE = 5
 BASELINE = "baseline_tune_1"
 
 # Spots answers that open by saying the articles fall short. It's a prompt to go and read them, not a grade.
@@ -42,28 +42,15 @@ def judged(run_id):
     return {result["question_id"]: result for result in read_jsonl(RUNS / f"judged_{run_id}.jsonl")}
 
 
-def judge(question, record):
-    grade = judge_correctness if question["answerable"] else judge_refusal
-    return {"question_id": question["id"]} | grade(
-        question, source_articles(question, record["cited_ids"]), record["answer"]
-    )
+def judge(question, record, baseline=None):
+    case = question, source_articles(question, record["cited_ids"]), record["answer"]
+    return judge_correctness(*case, plan=baseline) if question["answerable"] else judge_refusal(*case)
 
 
 def judge_missing(run_id, questions, records):
-    gemini()  # made once here, because threads that each make their own client close each other's
-    failed = 0
-    with ThreadPoolExecutor(AT_ONCE) as pool, (RUNS / f"judged_{run_id}.jsonl").open("a", encoding="utf-8") as log:
-        jobs = {pool.submit(judge, question, records[question["id"]]): question["id"] for question in questions}
-        for number, job in enumerate(as_completed(jobs), 1):
-            if error := job.exception():
-                failed += 1
-                print(f"{jobs[job]} failed: {type(error).__name__}: {str(error)[:200]}", flush=True)
-                continue
-            log.write(json.dumps(job.result(), ensure_ascii=False) + "\n")
-            log.flush()
-            print(f"{number}/{len(jobs)} {run_id} {jobs[job]} judged", flush=True)
-    if failed:
-        print(f"{failed} failed. Run the same command again to retry them.")
+    plans = {} if run_id == BASELINE else judged(BASELINE)
+    jobs = {q["id"]: partial(judge, q, records[q["id"]], plans.get(q["id"])) for q in questions}
+    log_in_parallel(jobs, RUNS / f"judged_{run_id}.jsonl")
 
 
 def changes(before, after):
@@ -78,6 +65,12 @@ def changes(before, after):
     }
 
 
+def share_covered(results):
+    """Share of checklist items the judge ticked. Steadier than its verdict, which can differ for identical ticks."""
+    ticks = [check["status"] == "covered" for result in results for check in result["checks"]]
+    return round(sum(ticks) / len(ticks), 3) if ticks else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", required=True)
@@ -86,12 +79,10 @@ def main():
     args = parser.parse_args()
 
     questions = {question["id"]: question for question in read_jsonl(EVAL / "sets" / "tune.jsonl")}
-    # Judging all 200 answerable questions would cost too much, so it sticks to the ones that also have a hand grade.
-    hand_graded = {grade["question_id"] for grade in read_jsonl(EVAL / "hand_grades.jsonl") if grade["batch"] > 1}
     run_id = f"{args.config}_tune_{args.repeat}"
     records = {name: answers(name) for name in (BASELINE, run_id)}
     asked = [question for question in questions.values() if all(question["id"] in done for done in records.values())]
-    to_judge = [question for question in asked if not question["answerable"] or question["id"] in hand_graded]
+    to_judge = judged_questions(asked)
 
     for name, done in records.items():
         missing = [question for question in to_judge if question["id"] not in judged(name)]
@@ -108,12 +99,19 @@ def main():
             if question["answerable"] == answerable and question["id"] in results
         }
 
+    def covered(name):
+        results = judged(name)
+        return share_covered(results[q["id"]] for q in to_judge if q["answerable"] and q["id"] in results)
+
     def gaps(name):
         return {q["id"]: opens_with_gap(records[name][q["id"]]["answer"]) for q in asked if q["answerable"]}
 
     summary = {
         "proper refusals, unanswerable questions": changes(*(verdicts(n, answerable=False) for n in records)),
         "correct, answerable questions": changes(*(verdicts(n, answerable=True) for n in records)),
+        "checklist items covered, answerable questions": dict(
+            zip(("before", "after"), map(covered, records), strict=True)
+        ),
         "opens by saying the articles fall short, answerable questions": changes(*(gaps(n) for n in records)),
     }
     text = json.dumps(summary, indent=2)

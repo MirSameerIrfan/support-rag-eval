@@ -18,6 +18,12 @@
       "good answers wrongly failed": "4 of 23",
       "kappa": 0.59
     },
+    "correctness, batches 2 and 3": {
+      "answers": 45,
+      "flawed answers caught": "11 of 15",
+      "good answers wrongly failed": "5 of 30",
+      "kappa": 0.56
+    },
     "refusals": {
       "answers": 20,
       "flawed answers caught": "6 of 6",
@@ -44,11 +50,37 @@
       "good answers wrongly failed": "9 of 23",
       "kappa": 0.33
     },
+    "correctness, batches 2 and 3": {
+      "answers": 45,
+      "flawed answers caught": "13 of 15",
+      "good answers wrongly failed": "11 of 30",
+      "kappa": 0.43
+    },
     "refusals": {
       "answers": 20,
       "flawed answers caught": "6 of 6",
       "good answers wrongly failed": "1 of 14",
       "kappa": 0.89
+    }
+  },
+  "gemini-4-hydrogen": {
+    "correctness, batch 2": {
+      "answers": 15,
+      "flawed answers caught": "8 of 8",
+      "good answers wrongly failed": "5 of 7",
+      "kappa": 0.3
+    },
+    "correctness, batch 3": {
+      "answers": 30,
+      "flawed answers caught": "6 of 7",
+      "good answers wrongly failed": "10 of 23",
+      "kappa": 0.29
+    },
+    "correctness, batches 2 and 3": {
+      "answers": 45,
+      "flawed answers caught": "14 of 15",
+      "good answers wrongly failed": "15 of 30",
+      "kappa": 0.35
     }
   },
   "check-grounding": {

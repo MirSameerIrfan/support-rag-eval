@@ -15,6 +15,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
 - `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
 - `uv run python eval/compare_runs.py --config <name>`: compare an experiment with the baseline; add `--run` to judge the missing answers (costs money)
+- `uv run python eval/compare_pairs.py --config <name>`: judge an experiment's answers side by side with the baseline's; `--sheet` writes a blind sheet for hand picks, `--run` judges (costs money)
 - `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
@@ -62,9 +63,11 @@ Six WixQA_Extended questions in the final set are answerable on purpose, so that
 `eval/compare_graders.py` tests the automatic graders against those verdicts. Results so far:
 
 - **Refusals:** Gemini 3.8 Flash matches 19 of 20, so it can grade these alone.
-- **Correctness:** no model has passed. The bar on batch 3 was to catch 75% of flawed answers and wrongly fail at most 15% of good ones. Flash caught 6 of 7 but wrongly failed 4 of 23 (17%). Gemini 3.1 Pro also caught 6 and wrongly failed 9 (39%), so it's ruled out. Use Flash to compare setups, and hand grades for any published number.
+- **Correctness:** no model has passed. The bar on batch 3 was to catch 75% of flawed answers and wrongly fail at most 15% of good ones. Flash caught 6 of 7 but wrongly failed 4 of 23 (17%). Gemini 3.1 Pro also caught 6 and wrongly failed 9 (39%), so it's ruled out. Gemini 4 Hydrogen, on batches 2 and 3, caught 14 of 15 but wrongly failed 15 of 30, for about four times the price. Gemini 4 Argon wrongly failed 7 of the 9 hardest good answers, so it's out too. Gemini 4 Neon is blocked for this billing account (403). Stronger models write longer, pickier checklists, so the checklist is the problem, not the model. Use Flash to compare setups, and hand grades for any published number.
 - Batches 2 and 3 have been used for testing. Any new prompt needs fresh hand grades to test it on.
-- The judge writes a new checklist each time, so two nearly identical answers can get different verdicts. Read the answers that changed before believing a difference of a few.
+- **Side by side** (`compare_pairs.py`): no model passed either. The bar on 15 blind hand picks (`eval/hand_picks.jsonl`) was to match 11 and pick the opposite winner at most once. Flash matched 8 with 4 opposite, Gemini 3.1 Pro 7 and 2, Hydrogen 9 and 5, Argon 8 and 3. They reward an answer for admitting a gap when the user prefers the one with a step to try.
+- **So don't pay for a correctness judge.** Use the free search metrics for search experiments, the Flash refusal judge for unanswerable questions, and about 15 blind hand picks before adopting a setup.
+- The judge's verdict is noisy: it has called one answer correct and another partial with identical checklist marks. `compare_runs.py` reuses the baseline's checklist and also reports the share of items covered, which is steadier. Read the answers that changed before believing a difference of a few.
 - Don't reword the judge prompts without retesting. A small rewording of the refusal prompt let a made-up claim through.
 
 Our own 30 unanswerable questions are in `eval/own_unanswerable.yaml`. Before adding one, read the closest articles: a feature that is never named can still have an answer, such as Zapier for an unlisted app.
