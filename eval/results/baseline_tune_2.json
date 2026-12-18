@@ -1,0 +1,26 @@
+{
+  "questions": 220,
+  "answerable": {
+    "questions": 200,
+    "hit@5": 0.635,
+    "all@5": 0.58,
+    "hit@10": 0.81,
+    "all@10": 0.74,
+    "citation_accuracy": 0.233,
+    "support_score": 0.678
+  },
+  "multi_article": {
+    "questions": 27,
+    "hit@5": 0.63,
+    "all@5": 0.222,
+    "hit@10": 0.926,
+    "all@10": 0.407
+  },
+  "unanswerable": {
+    "questions": 20,
+    "support_score": 0.389
+  },
+  "skipped": 0,
+  "seconds_p50": 4.71,
+  "seconds_p95": 7.26
+}

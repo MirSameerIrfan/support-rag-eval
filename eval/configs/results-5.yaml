@@ -7,10 +7,11 @@
 # - in 15 blind hand picks where the search changed, its answer wins more often than it loses
 # The hand picks are only asked for if the first two hold. Otherwise 10 stays.
 #
-# Result: inconclusive, so 10 stays for now. When Google splits a question, each search returns 5 results whatever this is
-# set to, and it split 209 of the 220. Only the 11 searched once got fewer results, so the run mostly measured how
-# differently Google splits questions from one run to the next. The first two marks were met (every needed article seen,
-# 147 to 155; refusals, 13 to 14), but that says little about 5 against 10. Retest with rephrasing off, which searches once.
+# Result: the first two marks were met. Every needed article seen went from 147 to 155 of 200 (18 gained, 10 lost), and
+# proper refusals from 13 to 14. A split search still returns 5 results, but this setting changes which 5: the same search
+# text gave the same chunks in 3% of searches here, against 90% between two baseline runs. The gain could still be chance
+# (18 against 10, p = 0.19), and the best setup searches once, where 5 means something else. So 10 stays here, and the
+# hand picks go to a retest with rephrasing off.
 
 app: wix-kb-500
 
