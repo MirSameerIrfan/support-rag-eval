@@ -20,7 +20,8 @@ from answer import EVAL, RUNS
 from compare_graders import log_in_parallel
 from compare_runs import BASELINE, answers, opens_with_gap
 from graders import JUDGE_MODEL, judge_pair, source_articles
-from run_eval import judged_questions, read_jsonl
+from metrics import all_at
+from run_eval import read_jsonl
 
 SHEET_SIZE = 15
 # Rough USD per pair. Flash doubles in price on January 1, 2027.
@@ -37,13 +38,18 @@ PICK = re.compile(
 
 
 def choose_pairs(questions, before, after, seed=1):
-    """Every pair where only one answer opens with a gap, since that is what changed, then random others."""
+    """Pairs where something measurable changed come first, in random order, then random others.
+
+    Changed means that only one answer opens with a gap, or that only one search found every needed article.
+    """
     order = random.Random(seed).sample(questions, len(questions))
-    changed = [
-        question
-        for question in order
-        if opens_with_gap(before[question["id"]]["answer"]) != opens_with_gap(after[question["id"]]["answer"])
-    ]
+
+    def differs(question):
+        old, new = before[question["id"]], after[question["id"]]
+        found = [all_at(10, record["retrieved_ids"], question["article_ids"]) for record in (old, new)]
+        return opens_with_gap(old["answer"]) != opens_with_gap(new["answer"]) or found[0] != found[1]
+
+    changed = [question for question in order if differs(question)]
     others = [question for question in order if question not in changed]
     chosen = (changed + others)[:SHEET_SIZE]
     return random.Random(seed).sample(chosen, len(chosen))
@@ -101,7 +107,7 @@ def main():
     run_id = f"{args.config}_tune_{args.repeat}"
     before, after = answers(BASELINE), answers(run_id)
     tune = read_jsonl(EVAL / "sets" / "tune.jsonl")
-    questions = [q for q in judged_questions(tune) if q["answerable"] and q["id"] in after]
+    questions = [question for question in tune if question["answerable"] and question["id"] in after]
     sheet = RUNS / f"pairs_{run_id}.md"
     if args.sheet:
         write_sheet(sheet, choose_pairs(questions, before, after), before, after)

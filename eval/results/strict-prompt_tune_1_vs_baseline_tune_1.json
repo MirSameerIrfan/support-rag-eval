@@ -1,4 +1,31 @@
 {
+  "a needed article in the top 10": {
+    "questions": 200,
+    "before": 160,
+    "after": 161,
+    "gained": [
+      "sim-0190"
+    ],
+    "lost": []
+  },
+  "every needed article in the top 10": {
+    "questions": 200,
+    "before": 147,
+    "after": 147,
+    "gained": [],
+    "lost": []
+  },
+  "every needed article in the top 10, multi-article questions": {
+    "questions": 27,
+    "before": 10,
+    "after": 10,
+    "gained": [],
+    "lost": []
+  },
+  "searches per question": {
+    "before": 2.04,
+    "after": 2.05
+  },
   "proper refusals, unanswerable questions": {
     "questions": 20,
     "before": 13,

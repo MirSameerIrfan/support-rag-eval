@@ -1,0 +1,32 @@
+# Experiment E2: baseline with question rephrasing off, so the bot searches with the customer's own words, once.
+# Does splitting a question into several searches help find every article it needs?
+#
+# Set before running it. Turning rephrasing off wins only if all three hold, compared with the baseline:
+# - every needed article in the top 10 for at least as many of the 200 answerable questions (147)
+# - and for at least as many of the 27 that need several articles (10)
+# - proper refusals of the 20 unanswerable questions fall by at most 1
+# Otherwise rephrasing stays on. On a tie, the simpler setup (off) wins.
+#
+# Result: off passed all three. Every needed article in the top 10 went from 147 to 159 of 200 (19 gained, 7 lost), and
+# from 10 to 14 of the 27 multi-article questions. Proper refusals went from 13 to 15 of 20. The bot saw 10 results
+# either way. All the gains came from questions the baseline split in two, where each search gets only 5 results.
+# Blind hand picks on 15 pairs where the search result changed: this answer was better 10 times, the baseline's 3, and
+# 2 were the same. Where only this search found every needed article, its answer won all 9. Adopted for `best`.
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 10
+
+# Lets the model reword or split the question before searching.
+rephrase: false
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: false
+
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
+preamble: null

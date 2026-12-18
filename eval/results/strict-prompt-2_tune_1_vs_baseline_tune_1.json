@@ -1,4 +1,29 @@
 {
+  "a needed article in the top 10": {
+    "questions": 45,
+    "before": 33,
+    "after": 33,
+    "gained": [],
+    "lost": []
+  },
+  "every needed article in the top 10": {
+    "questions": 45,
+    "before": 26,
+    "after": 26,
+    "gained": [],
+    "lost": []
+  },
+  "every needed article in the top 10, multi-article questions": {
+    "questions": 9,
+    "before": 1,
+    "after": 1,
+    "gained": [],
+    "lost": []
+  },
+  "searches per question": {
+    "before": 2.14,
+    "after": 2.14
+  },
   "proper refusals, unanswerable questions": {
     "questions": 20,
     "before": 13,

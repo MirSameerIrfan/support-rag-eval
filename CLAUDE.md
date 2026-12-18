@@ -34,7 +34,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - The limit is 10 answers a minute per project, so the runner has to pace itself. The 220 tuning questions take about 22 minutes.
 - A `preamble` replaces Google's default instructions, it isn't added to them. It has to describe the whole task. It doesn't affect the search.
 - Leave `ignore_low_relevance` set in every config. Unset means Google decides, not off.
-- It often splits a question into two or three searches and lists the results one search after the other. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
+- It often splits a question into two or three searches, each getting 5 of the `max_results`, and lists the results one search after the other. Searching once with the customer's own words (E2, `rephrase: false`) found every needed article for 159 of 200 questions, against 147, and won 10 of 15 blind hand picks, against 3. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
 - It declines in the answer text, with no skipped reason, so abstention has to be judged from the text.
 - A made-up claim can hide in a good overall support score. Check the score of each claim too.
 
@@ -65,8 +65,8 @@ Six WixQA_Extended questions in the final set are answerable on purpose, so that
 - **Refusals:** Gemini 3.8 Flash matches 19 of 20, so it can grade these alone.
 - **Correctness:** no model has passed. The bar on batch 3 was to catch 75% of flawed answers and wrongly fail at most 15% of good ones. Flash caught 6 of 7 but wrongly failed 4 of 23 (17%). Gemini 3.1 Pro also caught 6 and wrongly failed 9 (39%), so it's ruled out. Gemini 4 Hydrogen, on batches 2 and 3, caught 14 of 15 but wrongly failed 15 of 30, for about four times the price. Gemini 4 Argon wrongly failed 7 of the 9 hardest good answers, so it's out too. Gemini 4 Neon is blocked for this billing account (403). Stronger models write longer, pickier checklists, so the checklist is the problem, not the model. Use Flash to compare setups, and hand grades for any published number.
 - Batches 2 and 3 have been used for testing. Any new prompt needs fresh hand grades to test it on.
-- **Side by side** (`compare_pairs.py`): no model passed either. The bar on 15 blind hand picks (`eval/hand_picks.jsonl`) was to match 11 and pick the opposite winner at most once. Flash matched 8 with 4 opposite, Gemini 3.1 Pro 7 and 2, Hydrogen 9 and 5, Argon 8 and 3. They reward an answer for admitting a gap when the user prefers the one with a step to try.
-- **So don't pay for a correctness judge.** Use the free search metrics for search experiments, the Flash refusal judge for unanswerable questions, and about 15 blind hand picks before adopting a setup.
+- **Side by side** (`compare_pairs.py`): no model passed either. The bar on the first 15 blind hand picks in `eval/hand_picks.jsonl` was to match 11 and pick the opposite winner at most once. Flash matched 8 with 4 opposite, Gemini 3.1 Pro 7 and 2, Hydrogen 9 and 5, Argon 8 and 3. They reward an answer for admitting a gap when the user prefers the one with a step to try.
+- **So don't pay for a correctness judge.** Use the free search metrics for search experiments (in E2, every pair where only one search found all the needed articles got the hand pick 12 of 14 times), the Flash refusal judge for unanswerable questions, and about 15 blind hand picks before adopting a setup.
 - The judge's verdict is noisy: it has called one answer correct and another partial with identical checklist marks. `compare_runs.py` reuses the baseline's checklist and also reports the share of items covered, which is steadier. Read the answers that changed before believing a difference of a few.
 - Don't reword the judge prompts without retesting. A small rewording of the refusal prompt let a made-up claim through.
 

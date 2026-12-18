@@ -1,7 +1,10 @@
-"""Phase 4: judge an experiment's answers and compare them with the baseline's.
+"""Phase 4: compare an experiment's answers with the baseline's, question by question.
 
     uv run python eval/compare_runs.py --config strict-prompt          # show the cost and the comparison so far
-    uv run python eval/compare_runs.py --config strict-prompt --run    # judge what's missing (costs money)
+    uv run python eval/compare_runs.py --config strict-prompt --run    # judge the refusals that are missing (costs money)
+
+Search scores are free. The judge is only paid for refusals, where it matched the hand grades on 19 of 20. Add
+--correctness to judge the 45 hand-graded answerable questions too, though no judge has passed that test.
 
 Both runs are graded by the same judge, with the checklist it wrote for the baseline, so both answers are marked on the
 same points. It is for comparing setups only: it hasn't earned the right to give an accuracy number. Verdicts are logged
@@ -16,6 +19,7 @@ from functools import partial
 from answer import EVAL, RUNS, to_record
 from compare_graders import GOOD, GRADERS, log_in_parallel
 from graders import JUDGE_MODEL, judge_correctness, judge_refusal, source_articles
+from metrics import all_at, hit_at
 from run_eval import RESULTS, judged_questions, read_jsonl
 
 BASELINE = "baseline_tune_1"
@@ -76,13 +80,15 @@ def main():
     parser.add_argument("--config", required=True)
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--run", action="store_true", help="judge the missing answers; without it nothing is spent")
+    parser.add_argument("--correctness", action="store_true", help="also judge answerable questions (unreliable)")
     args = parser.parse_args()
 
     questions = {question["id"]: question for question in read_jsonl(EVAL / "sets" / "tune.jsonl")}
     run_id = f"{args.config}_tune_{args.repeat}"
     records = {name: answers(name) for name in (BASELINE, run_id)}
     asked = [question for question in questions.values() if all(question["id"] in done for done in records.values())]
-    to_judge = judged_questions(asked)
+    comparable = judged_questions(asked)
+    to_judge = [question for question in comparable if args.correctness or not question["answerable"]]
 
     for name, done in records.items():
         missing = [question for question in to_judge if question["id"] not in judged(name)]
@@ -95,18 +101,35 @@ def main():
         results = judged(name)
         return {
             question["id"]: results[question["id"]]["verdict"] in GOOD
-            for question in to_judge
+            for question in comparable
             if question["answerable"] == answerable and question["id"] in results
         }
 
     def covered(name):
         results = judged(name)
-        return share_covered(results[q["id"]] for q in to_judge if q["answerable"] and q["id"] in results)
+        return share_covered(results[q["id"]] for q in comparable if q["answerable"] and q["id"] in results)
+
+    def found(name, measure, *, multi_article=False):
+        return {
+            q["id"]: measure(10, records[name][q["id"]]["retrieved_ids"], q["article_ids"])
+            for q in asked
+            if q["answerable"] and (len(q["article_ids"]) > 1 or not multi_article)
+        }
+
+    def searches(name):
+        counts = [len(records[name][q["id"]]["searches"]) for q in asked]
+        return round(sum(counts) / len(counts), 2)
 
     def gaps(name):
         return {q["id"]: opens_with_gap(records[name][q["id"]]["answer"]) for q in asked if q["answerable"]}
 
     summary = {
+        "a needed article in the top 10": changes(*(found(n, hit_at) for n in records)),
+        "every needed article in the top 10": changes(*(found(n, all_at) for n in records)),
+        "every needed article in the top 10, multi-article questions": changes(
+            *(found(n, all_at, multi_article=True) for n in records)
+        ),
+        "searches per question": dict(zip(("before", "after"), map(searches, records), strict=True)),
         "proper refusals, unanswerable questions": changes(*(verdicts(n, answerable=False) for n in records)),
         "correct, answerable questions": changes(*(verdicts(n, answerable=True) for n in records)),
         "checklist items covered, answerable questions": dict(
