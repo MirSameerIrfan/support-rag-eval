@@ -20,6 +20,24 @@
     "gained": [],
     "lost": []
   },
+  "every needed article among all the bot sees": {
+    "questions": 45,
+    "before": 26,
+    "after": 26,
+    "gained": [],
+    "lost": []
+  },
+  "every needed article among all the bot sees, multi-article questions": {
+    "questions": 9,
+    "before": 1,
+    "after": 1,
+    "gained": [],
+    "lost": []
+  },
+  "articles the bot sees per question": {
+    "before": 7.63,
+    "after": 7.55
+  },
   "searches per question": {
     "before": 2.14,
     "after": 2.14

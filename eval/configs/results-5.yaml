@@ -1,0 +1,31 @@
+# Experiment E4, part 1: baseline with 5 results instead of 10, so the bot has less to read.
+# Does less to read cut the noise, or just hide articles the answer needs?
+#
+# Set before running it. 5 results win only if all three hold, compared with the baseline:
+# - every needed article among all the bot sees for at least 144 of the 200 answerable questions (147, less 3)
+# - proper refusals of the 20 unanswerable questions don't fall (13)
+# - in 15 blind hand picks where the search changed, its answer wins more often than it loses
+# The hand picks are only asked for if the first two hold. Otherwise 10 stays.
+#
+# Result: inconclusive, so 10 stays for now. When Google splits a question, each search returns 5 results whatever this is
+# set to, and it split 209 of the 220. Only the 11 searched once got fewer results, so the run mostly measured how
+# differently Google splits questions from one run to the next. The first two marks were met (every needed article seen,
+# 147 to 155; refusals, 13 to 14), but that says little about 5 against 10. Retest with rephrasing off, which searches once.
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 5
+
+# Lets the model reword or split the question before searching.
+rephrase: true
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: false
+
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
+preamble: null

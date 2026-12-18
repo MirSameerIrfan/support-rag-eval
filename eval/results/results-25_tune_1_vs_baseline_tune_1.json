@@ -1,0 +1,222 @@
+{
+  "a needed article in the top 10": {
+    "questions": 200,
+    "before": 160,
+    "after": 128,
+    "gained": [
+      "sim-0028",
+      "sim-0033",
+      "sim-0076",
+      "sim-0190",
+      "sim-0192"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0005",
+      "sim-0006",
+      "sim-0013",
+      "sim-0019",
+      "sim-0020",
+      "sim-0022",
+      "sim-0023",
+      "sim-0031",
+      "sim-0037",
+      "sim-0042",
+      "sim-0057",
+      "sim-0059",
+      "sim-0063",
+      "sim-0073",
+      "sim-0077",
+      "sim-0079",
+      "sim-0086",
+      "sim-0090",
+      "sim-0095",
+      "sim-0097",
+      "sim-0103",
+      "sim-0112",
+      "sim-0127",
+      "sim-0132",
+      "sim-0141",
+      "sim-0143",
+      "sim-0147",
+      "sim-0158",
+      "sim-0163",
+      "sim-0170",
+      "sim-0175",
+      "sim-0179",
+      "sim-0182",
+      "sim-0184",
+      "sim-0187",
+      "sim-0195"
+    ]
+  },
+  "every needed article in the top 10": {
+    "questions": 200,
+    "before": 147,
+    "after": 110,
+    "gained": [
+      "sim-0028",
+      "sim-0033",
+      "sim-0076",
+      "sim-0192"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0005",
+      "sim-0006",
+      "sim-0013",
+      "sim-0020",
+      "sim-0022",
+      "sim-0023",
+      "sim-0031",
+      "sim-0037",
+      "sim-0040",
+      "sim-0042",
+      "sim-0045",
+      "sim-0057",
+      "sim-0059",
+      "sim-0063",
+      "sim-0073",
+      "sim-0077",
+      "sim-0079",
+      "sim-0086",
+      "sim-0090",
+      "sim-0095",
+      "sim-0097",
+      "sim-0103",
+      "sim-0110",
+      "sim-0112",
+      "sim-0127",
+      "sim-0132",
+      "sim-0135",
+      "sim-0141",
+      "sim-0143",
+      "sim-0147",
+      "sim-0154",
+      "sim-0158",
+      "sim-0160",
+      "sim-0163",
+      "sim-0170",
+      "sim-0175",
+      "sim-0179",
+      "sim-0182",
+      "sim-0184",
+      "sim-0187"
+    ]
+  },
+  "every needed article in the top 10, multi-article questions": {
+    "questions": 27,
+    "before": 10,
+    "after": 4,
+    "gained": [],
+    "lost": [
+      "sim-0040",
+      "sim-0045",
+      "sim-0110",
+      "sim-0135",
+      "sim-0154",
+      "sim-0160"
+    ]
+  },
+  "every needed article among all the bot sees": {
+    "questions": 200,
+    "before": 147,
+    "after": 111,
+    "gained": [
+      "sim-0028",
+      "sim-0033",
+      "sim-0076",
+      "sim-0192"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0005",
+      "sim-0006",
+      "sim-0013",
+      "sim-0020",
+      "sim-0022",
+      "sim-0023",
+      "sim-0031",
+      "sim-0037",
+      "sim-0040",
+      "sim-0042",
+      "sim-0045",
+      "sim-0057",
+      "sim-0059",
+      "sim-0063",
+      "sim-0073",
+      "sim-0077",
+      "sim-0079",
+      "sim-0086",
+      "sim-0090",
+      "sim-0095",
+      "sim-0097",
+      "sim-0103",
+      "sim-0110",
+      "sim-0112",
+      "sim-0127",
+      "sim-0132",
+      "sim-0135",
+      "sim-0141",
+      "sim-0143",
+      "sim-0147",
+      "sim-0154",
+      "sim-0158",
+      "sim-0160",
+      "sim-0163",
+      "sim-0170",
+      "sim-0175",
+      "sim-0179",
+      "sim-0182",
+      "sim-0184"
+    ]
+  },
+  "every needed article among all the bot sees, multi-article questions": {
+    "questions": 27,
+    "before": 10,
+    "after": 4,
+    "gained": [],
+    "lost": [
+      "sim-0040",
+      "sim-0045",
+      "sim-0110",
+      "sim-0135",
+      "sim-0154",
+      "sim-0160"
+    ]
+  },
+  "articles the bot sees per question": {
+    "before": 7.6,
+    "after": 8.15
+  },
+  "searches per question": {
+    "before": 2.04,
+    "after": 2.14
+  },
+  "proper refusals, unanswerable questions": {
+    "questions": 20,
+    "before": 13,
+    "after": 16,
+    "gained": [
+      "own-tune-01",
+      "own-tune-16",
+      "own-tune-20"
+    ],
+    "lost": []
+  },
+  "opens by saying the articles fall short, answerable questions": {
+    "questions": 200,
+    "before": 8,
+    "after": 8,
+    "gained": [
+      "sim-0163",
+      "sim-0176",
+      "sim-0195"
+    ],
+    "lost": [
+      "sim-0034",
+      "sim-0091",
+      "sim-0192"
+    ]
+  }
+}

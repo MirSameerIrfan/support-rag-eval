@@ -34,7 +34,8 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - The limit is 10 answers a minute per project, so the runner has to pace itself. The 220 tuning questions take about 22 minutes.
 - A `preamble` replaces Google's default instructions, it isn't added to them. It has to describe the whole task. It doesn't affect the search.
 - Leave `ignore_low_relevance` set in every config. Unset means Google decides, not off.
-- It often splits a question into two or three searches, each getting 5 of the `max_results`, and lists the results one search after the other. Searching once with the customer's own words (E2, `rephrase: false`) found every needed article for 159 of 200 questions, against 147, and won 10 of 15 blind hand picks, against 3. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
+- It often splits a question into two or three searches and lists the results one search after the other. A split search returns 5 results each, whatever `max_results` says, and a single search at most 10. Asking for 25 (E4) added none, but picked worse ones: every needed article seen fell from 147 to 111 of 200. Searching once with the customer's own words (E2, `rephrase: false`) found every needed article for 159 of 200 questions, against 147, and won 10 of 15 blind hand picks, against 3. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
+- The splitting varies from run to run, so the baseline's search score moves too. E4 with 5 results changed what only 11 of 220 questions saw, yet every needed article seen went from 147 to 155. Rerun the baseline to measure that noise before trusting a gain of under about 10.
 - It declines in the answer text, with no skipped reason, so abstention has to be judged from the text.
 - A made-up claim can hide in a good overall support score. Check the score of each claim too.
 

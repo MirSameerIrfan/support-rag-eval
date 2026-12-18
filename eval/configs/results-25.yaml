@@ -1,0 +1,33 @@
+# Experiment E4, part 2: baseline with 25 results instead of 10, the most the API allows.
+# Does more to read help the bot find everything, or bury the answer in noise?
+#
+# Set before running it. 25 results win only if all four hold, compared with the baseline:
+# - every needed article among all the bot sees for at least 152 of the 200 answerable questions (147, plus 5)
+# - proper refusals of the 20 unanswerable questions fall by at most 1 (13)
+# - the slowest 5% of answers are at most 2 seconds slower (7.2 seconds)
+# - in 15 blind hand picks where the search changed, its answer wins more often than it loses
+# The hand picks are only asked for if the first three hold. Otherwise 10 stays.
+#
+# Result: failed. Every needed article among all the bot sees fell from 147 to 111 of 200 (4 gained, 40 lost), and from 10
+# to 4 of the 27 multi-article questions. The bot got no more to read: split searches still returned 5 results each and
+# single searches 10. Google picked different, worse ones. Re-asking 10 of the lost questions with 10 and 25 results at the
+# same moment found every needed article for 9 and 1 of them, so it wasn't a passing glitch. Refusals rose from 13 to 16
+# and the slowest answers were no slower, but search misses the first mark by a wide margin.
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 25
+
+# Lets the model reword or split the question before searching.
+rephrase: true
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: false
+
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
+preamble: null

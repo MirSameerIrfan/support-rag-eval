@@ -80,6 +80,62 @@
       "sim-0110"
     ]
   },
+  "every needed article among all the bot sees": {
+    "questions": 200,
+    "before": 147,
+    "after": 159,
+    "gained": [
+      "sim-0011",
+      "sim-0019",
+      "sim-0024",
+      "sim-0026",
+      "sim-0027",
+      "sim-0033",
+      "sim-0038",
+      "sim-0051",
+      "sim-0053",
+      "sim-0074",
+      "sim-0076",
+      "sim-0122",
+      "sim-0137",
+      "sim-0150",
+      "sim-0157",
+      "sim-0172",
+      "sim-0181",
+      "sim-0192",
+      "sim-0195"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0040",
+      "sim-0110",
+      "sim-0121",
+      "sim-0156",
+      "sim-0179",
+      "sim-0193"
+    ]
+  },
+  "every needed article among all the bot sees, multi-article questions": {
+    "questions": 27,
+    "before": 10,
+    "after": 14,
+    "gained": [
+      "sim-0019",
+      "sim-0024",
+      "sim-0027",
+      "sim-0122",
+      "sim-0150",
+      "sim-0195"
+    ],
+    "lost": [
+      "sim-0040",
+      "sim-0110"
+    ]
+  },
+  "articles the bot sees per question": {
+    "before": 7.6,
+    "after": 7.94
+  },
   "searches per question": {
     "before": 2.04,
     "after": 1.0
@@ -93,17 +149,6 @@
       "own-tune-20"
     ],
     "lost": []
-  },
-  "correct, answerable questions": {
-    "questions": 0,
-    "before": 0,
-    "after": 0,
-    "gained": [],
-    "lost": []
-  },
-  "checklist items covered, answerable questions": {
-    "before": 0.711,
-    "after": null
   },
   "opens by saying the articles fall short, answerable questions": {
     "questions": 200,

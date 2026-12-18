@@ -24,6 +24,9 @@ from run_eval import RESULTS, judged_questions, read_jsonl
 
 BASELINE = "baseline_tune_1"
 
+# More than any config can return, since max_results is at most 25.
+MANY = 100
+
 # Spots answers that open by saying the articles fall short. It's a prompt to go and read them, not a grade.
 GAP = re.compile(
     r"\bno (direct |specific |explicit )*(information|mention|method|option|instructions?|details?|steps?|way)\b"
@@ -109,12 +112,17 @@ def main():
         results = judged(name)
         return share_covered(results[q["id"]] for q in comparable if q["answerable"] and q["id"] in results)
 
-    def found(name, measure, *, multi_article=False):
+    def found(name, measure, *, k=10, multi_article=False):
+        """With k=None, counts every article the bot was given, however many results the config asks for."""
         return {
-            q["id"]: measure(10, records[name][q["id"]]["retrieved_ids"], q["article_ids"])
+            q["id"]: measure(k or MANY, records[name][q["id"]]["retrieved_ids"], q["article_ids"])
             for q in asked
             if q["answerable"] and (len(q["article_ids"]) > 1 or not multi_article)
         }
+
+    def articles_seen(name):
+        counts = [len(records[name][q["id"]]["retrieved_ids"]) for q in asked]
+        return round(sum(counts) / len(counts), 2)
 
     def searches(name):
         counts = [len(records[name][q["id"]]["searches"]) for q in asked]
@@ -129,6 +137,11 @@ def main():
         "every needed article in the top 10, multi-article questions": changes(
             *(found(n, all_at, multi_article=True) for n in records)
         ),
+        "every needed article among all the bot sees": changes(*(found(n, all_at, k=None) for n in records)),
+        "every needed article among all the bot sees, multi-article questions": changes(
+            *(found(n, all_at, k=None, multi_article=True) for n in records)
+        ),
+        "articles the bot sees per question": dict(zip(("before", "after"), map(articles_seen, records), strict=True)),
         "searches per question": dict(zip(("before", "after"), map(searches, records), strict=True)),
         "proper refusals, unanswerable questions": changes(*(verdicts(n, answerable=False) for n in records)),
         "correct, answerable questions": changes(*(verdicts(n, answerable=True) for n in records)),
@@ -136,6 +149,12 @@ def main():
             zip(("before", "after"), map(covered, records), strict=True)
         ),
         "opens by saying the articles fall short, answerable questions": changes(*(gaps(n) for n in records)),
+    }
+    # Leave out measures with nothing to compare, such as correctness when only refusals were judged.
+    summary = {
+        name: values
+        for name, values in summary.items()
+        if not (values.get("questions") == 0 or None in values.values())
     }
     text = json.dumps(summary, indent=2)
     (RESULTS / f"{run_id}_vs_{BASELINE}.json").write_text(text + "\n", encoding="utf-8")
