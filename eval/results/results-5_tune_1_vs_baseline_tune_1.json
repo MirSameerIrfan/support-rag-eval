@@ -166,5 +166,12 @@
     "lost": [
       "sim-0091"
     ]
+  },
+  "no answer given, answerable questions": {
+    "questions": 200,
+    "before": 0,
+    "after": 0,
+    "gained": [],
+    "lost": []
   }
 }

@@ -1,4 +1,4 @@
-from answer import EVAL, load_config
+from answer import EVAL, load_config, starting_point
 from compare_runs import changes, opens_with_gap, share_covered
 
 
@@ -20,10 +20,10 @@ def test_share_covered_counts_items_not_answers():
     assert share_covered([]) is None
 
 
-def test_experiments_change_one_setting():
-    baseline = load_config("baseline")
+def test_experiments_change_one_setting_of_their_starting_point():
     names = {path.stem for path in (EVAL / "configs").glob("*.yaml")} - {"baseline", "best"}
     assert names
-    for config in map(load_config, names):
-        assert config.keys() == baseline.keys()
-        assert sum(config[key] != baseline[key] for key in baseline) == 1
+    for name in names:
+        config, start = load_config(name), load_config(starting_point(name))
+        assert config.keys() == start.keys(), name
+        assert sum(config[key] != start[key] for key in start) == 1, name

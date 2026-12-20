@@ -1,0 +1,34 @@
+# Experiment E4, retest: rephrasing off (adopted in E2) with 5 results instead of 10. The bot searches once, so 5 here
+# really means it reads 5 chunks. Does less to read help once there is only one search?
+#
+# Set before running it, compared with rephrasing off (rephrase-off_tune_1). 5 results win only if both hold:
+# - every needed article among all the bot sees rises from 159 of 200, by a margin unlikely to be chance
+#   (gained against lost, p < 0.05)
+# - proper refusals of the 20 unanswerable questions fall by at most 1 (15)
+# If both hold, 15 blind hand picks where the search changed, and its answers must win more often than they lose.
+# Otherwise 10 stays.
+#
+# Result: failed, so 10 stays. With one search, the 5 results' articles were part of the 10's for all 220 questions, so
+# nothing could be gained: every needed article seen fell from 159 to 140 of 200 (0 gained, 19 lost), and from 14 to 10
+# of the 27 multi-article questions. Answers came faster (typical 4.5 to 3.3 seconds, slowest 5% 7.5 to 5.5) and proper
+# refusals went from 15 to 16, but that doesn't make up for 19 questions missing an article they need.
+
+based_on: rephrase-off
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 5
+
+# Lets the model reword or split the question before searching.
+rephrase: false
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: false
+
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
+preamble: null

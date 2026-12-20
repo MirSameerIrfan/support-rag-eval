@@ -1,0 +1,34 @@
+# Experiment E6: rephrasing off (adopted in E2) with Google's low-relevance filter on. Google then gives no answer when
+# it rates the search results as weakly relevant to the question. Does it help the bot decline questions the articles
+# can't answer, without declining ones they can?
+#
+# Set before running it, compared with rephrasing off (rephrase-off_tune_1). The filter wins only if all three hold:
+# - proper refusals of the 20 unanswerable questions: at least 3 more gained than lost (15 now)
+# - answerable questions with no answer given: at most 2 of 200 (0 now)
+# - every needed article among all the bot sees falls by at most 3 (159)
+# If all three hold, 15 blind hand picks on answers that changed before adopting it. Otherwise the filter stays off.
+#
+# Result: failed the first two marks, so the filter stays off. Proper refusals went from 15 to 17 (3 gained, 1 lost, so
+# 2 net against the 3 needed). But 13 of the 200 answerable questions got no answer, against a limit of 2, and 9 of those
+# 13 had every needed article in hand, such as "I bought two domains I want to cancel one of them". Search was unchanged
+# (159), as expected: the filter only decides whether to answer.
+
+based_on: rephrase-off
+
+app: wix-kb-500
+
+# Pinned, because the "stable" alias moves to newer models over time.
+model: gemini-3.5-flash/answer_gen/v1
+
+# Chunks given to the model, at most 25. Several can come from the same article. When the question is split, each
+# search returned 5, so three searches gave the model 15.
+max_results: 10
+
+# Lets the model reword or split the question before searching.
+rephrase: false
+
+# Explicitly off: leaving it unset lets Google decide, so experiment E6 would have nothing to compare against.
+ignore_low_relevance: true
+
+# Instructions for the model. Empty means Google's default, and anything written here replaces that default.
+preamble: null

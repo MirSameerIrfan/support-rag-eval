@@ -14,8 +14,8 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python ingest/create_store.py <store> --chunk-size 500`: print the cost of a new data store; add `--run` to create it and import (costs money)
 - `uv run python ingest/create_app.py <store>`: create the search app for a data store
 - `uv run python eval/answer.py "<question>"`: ask one question with the baseline config (costs money)
-- `uv run python eval/compare_runs.py --config <name>`: compare an experiment with the baseline; add `--run` to judge the missing answers (costs money)
-- `uv run python eval/compare_pairs.py --config <name>`: judge an experiment's answers side by side with the baseline's; `--sheet` writes a blind sheet for hand picks, `--run` judges (costs money)
+- `uv run python eval/compare_runs.py --config <name>`: compare an experiment with its starting point; add `--run` to judge the missing answers (costs money)
+- `uv run python eval/compare_pairs.py --config <name>`: judge an experiment's answers side by side with its starting point's; `--sheet` writes a blind sheet for hand picks, `--run` judges (costs money)
 - `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
@@ -24,7 +24,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
 - **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each run on it once.
-- **One change per experiment.** Every config differs from `baseline` in one setting, until `best`. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
+- **One change per experiment.** Every config differs from its starting point in one setting, until `best`. The starting point is `baseline`, or for search experiments after E2, the adopted setup named in `based_on` (`rephrase-off`). `compare_runs.py` and `compare_pairs.py` compare with it. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
 - **`answer.py` is the only caller of the Answer API.** The eval harness and the demo backend (Python, FastAPI) both use it. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
@@ -34,10 +34,13 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - The limit is 10 answers a minute per project, so the runner has to pace itself. The 220 tuning questions take about 22 minutes.
 - A `preamble` replaces Google's default instructions, it isn't added to them. It has to describe the whole task. It doesn't affect the search.
 - Leave `ignore_low_relevance` set in every config. Unset means Google decides, not off.
-- It often splits a question into two or three searches and lists the results one search after the other. A split search returns 5 results each, whatever `max_results` says, and a single search at most 10. But `max_results` changes which ones: the same search text gave the same chunks in 90% of searches across two baseline runs, 3% with 5 and 12% with 25. Asking for 25 (E4) picked worse ones: every needed article seen fell from 147 to 111 of 200. Searching once with the customer's own words (E2, `rephrase: false`) found every needed article for 159 of 200 questions, against 147, and won 10 of 15 blind hand picks, against 3. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
+- It often splits a question into two or three searches and lists the results one search after the other. A split search returns 5 results each, whatever `max_results` says, and a single search at most 10. But `max_results` changes which ones: the same search text gave the same chunks in 90% of searches across two baseline runs, 3% with 5 and 12% with 25. Asking for 25 (E4) picked worse ones: every needed article seen fell from 147 to 111 of 200. With one search, 5 results are part of the 10, so they can only lose: 159 fell to 140, though answers came about a second faster.
+- `ignore_low_relevance: true` (E6) gave no answer to 13 of 200 answerable questions, 9 of them with every needed article found, for 2 more proper refusals. Keep it off. Searching once with the customer's own words (E2, `rephrase: false`) found every needed article for 159 of 200 questions, against 147, and won 10 of 15 blind hand picks, against 3. Use `retrieved_ids` from `to_record`, which merges them fairly, for hit@k and all@k.
 - Run-to-run noise is small. A second baseline run (`baseline_tune_2`) found every needed article for 148 of 200 against 147, with 7 questions changing (4 gained, 3 lost). Refusals went from 13 to 14 (2 gained, 1 lost). So judge an experiment by its gained and lost lists, not the totals: E2's 19 against 7 is unlikely to be chance (p = 0.03), and 18 against 10 could be (p = 0.19).
 - It declines in the answer text, with no skipped reason, so abstention has to be judged from the text.
 - A made-up claim can hide in a good overall support score. Check the score of each claim too.
+- Support scores don't separate good answers from flawed ones: correct answers averaged 0.65 and partial ones 0.66 over 43 hand-graded answers. So there is no confidence gate.
+- Citation accuracy (the share of cited articles on the expected list) is only 24%, mostly because the bot cites about 4 articles and WixQA usually lists 1. Report the share of answers citing at least one expected article too: 160 of 200 with rephrasing off. Of 10 sampled answers citing none, about 7 cite articles that also answer the question (2 checked against the text, 5 by title) and 3 are real problems: a search miss, an expected article retrieved but not used, and a confident wrong answer (`sim-0169` describes a 301 redirect for something the expected article says isn't possible).
 
 ## WixQA
 

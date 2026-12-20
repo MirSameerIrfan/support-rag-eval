@@ -1,0 +1,144 @@
+{
+  "a needed article in the top 10": {
+    "questions": 200,
+    "before": 170,
+    "after": 153,
+    "gained": [],
+    "lost": [
+      "sim-0010",
+      "sim-0021",
+      "sim-0026",
+      "sim-0040",
+      "sim-0052",
+      "sim-0053",
+      "sim-0063",
+      "sim-0075",
+      "sim-0077",
+      "sim-0117",
+      "sim-0137",
+      "sim-0144",
+      "sim-0152",
+      "sim-0163",
+      "sim-0171",
+      "sim-0190",
+      "sim-0198"
+    ]
+  },
+  "every needed article in the top 10": {
+    "questions": 200,
+    "before": 159,
+    "after": 140,
+    "gained": [],
+    "lost": [
+      "sim-0010",
+      "sim-0021",
+      "sim-0024",
+      "sim-0026",
+      "sim-0027",
+      "sim-0045",
+      "sim-0052",
+      "sim-0053",
+      "sim-0063",
+      "sim-0075",
+      "sim-0077",
+      "sim-0117",
+      "sim-0137",
+      "sim-0144",
+      "sim-0150",
+      "sim-0152",
+      "sim-0163",
+      "sim-0171",
+      "sim-0198"
+    ]
+  },
+  "every needed article in the top 10, multi-article questions": {
+    "questions": 27,
+    "before": 14,
+    "after": 10,
+    "gained": [],
+    "lost": [
+      "sim-0024",
+      "sim-0027",
+      "sim-0045",
+      "sim-0150"
+    ]
+  },
+  "every needed article among all the bot sees": {
+    "questions": 200,
+    "before": 159,
+    "after": 140,
+    "gained": [],
+    "lost": [
+      "sim-0010",
+      "sim-0021",
+      "sim-0024",
+      "sim-0026",
+      "sim-0027",
+      "sim-0045",
+      "sim-0052",
+      "sim-0053",
+      "sim-0063",
+      "sim-0075",
+      "sim-0077",
+      "sim-0117",
+      "sim-0137",
+      "sim-0144",
+      "sim-0150",
+      "sim-0152",
+      "sim-0163",
+      "sim-0171",
+      "sim-0198"
+    ]
+  },
+  "every needed article among all the bot sees, multi-article questions": {
+    "questions": 27,
+    "before": 14,
+    "after": 10,
+    "gained": [],
+    "lost": [
+      "sim-0024",
+      "sim-0027",
+      "sim-0045",
+      "sim-0150"
+    ]
+  },
+  "articles the bot sees per question": {
+    "before": 7.94,
+    "after": 4.1
+  },
+  "searches per question": {
+    "before": 1.0,
+    "after": 1.0
+  },
+  "proper refusals, unanswerable questions": {
+    "questions": 20,
+    "before": 15,
+    "after": 16,
+    "gained": [
+      "own-tune-01"
+    ],
+    "lost": []
+  },
+  "opens by saying the articles fall short, answerable questions": {
+    "questions": 200,
+    "before": 11,
+    "after": 15,
+    "gained": [
+      "sim-0121",
+      "sim-0124",
+      "sim-0128",
+      "sim-0192",
+      "sim-0193"
+    ],
+    "lost": [
+      "sim-0188"
+    ]
+  },
+  "no answer given, answerable questions": {
+    "questions": 200,
+    "before": 0,
+    "after": 0,
+    "gained": [],
+    "lost": []
+  }
+}

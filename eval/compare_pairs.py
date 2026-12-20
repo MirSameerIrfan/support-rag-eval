@@ -16,9 +16,9 @@ import sys
 from collections import Counter
 from functools import partial
 
-from answer import EVAL, RUNS
+from answer import EVAL, RUNS, starting_point
 from compare_graders import log_in_parallel
-from compare_runs import BASELINE, answers, opens_with_gap
+from compare_runs import MANY, answers, opens_with_gap
 from graders import JUDGE_MODEL, judge_pair, source_articles
 from metrics import all_at
 from run_eval import read_jsonl
@@ -46,7 +46,7 @@ def choose_pairs(questions, before, after, seed=1):
 
     def differs(question):
         old, new = before[question["id"]], after[question["id"]]
-        found = [all_at(10, record["retrieved_ids"], question["article_ids"]) for record in (old, new)]
+        found = [all_at(MANY, record["retrieved_ids"], question["article_ids"]) for record in (old, new)]
         return opens_with_gap(old["answer"]) != opens_with_gap(new["answer"]) or found[0] != found[1]
 
     changed = [question for question in order if differs(question)]
@@ -105,7 +105,7 @@ def main():
     args = parser.parse_args()
 
     run_id = f"{args.config}_tune_{args.repeat}"
-    before, after = answers(BASELINE), answers(run_id)
+    before, after = answers(f"{starting_point(args.config)}_tune_1"), answers(run_id)
     tune = read_jsonl(EVAL / "sets" / "tune.jsonl")
     questions = [question for question in tune if question["answerable"] and question["id"] in after]
     sheet = RUNS / f"pairs_{run_id}.md"

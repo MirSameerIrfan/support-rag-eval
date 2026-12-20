@@ -1,4 +1,4 @@
-"""Phase 4: compare an experiment's answers with the baseline's, question by question.
+"""Phase 4: compare an experiment's answers with those of its starting point, question by question.
 
     uv run python eval/compare_runs.py --config strict-prompt          # show the cost and the comparison so far
     uv run python eval/compare_runs.py --config strict-prompt --run    # judge the refusals that are missing (costs money)
@@ -16,12 +16,13 @@ import json
 import re
 from functools import partial
 
-from answer import EVAL, RUNS, to_record
+from answer import EVAL, RUNS, starting_point, to_record
 from compare_graders import GOOD, GRADERS, log_in_parallel
 from graders import JUDGE_MODEL, judge_correctness, judge_refusal, source_articles
 from metrics import all_at, hit_at
 from run_eval import RESULTS, judged_questions, read_jsonl
 
+# The first baseline run. Its checklists are reused to judge correctness, whatever an experiment is compared with.
 BASELINE = "baseline_tune_1"
 
 # More than any config can return, since max_results is at most 25.
@@ -88,7 +89,8 @@ def main():
 
     questions = {question["id"]: question for question in read_jsonl(EVAL / "sets" / "tune.jsonl")}
     run_id = f"{args.config}_tune_{args.repeat}"
-    records = {name: answers(name) for name in (BASELINE, run_id)}
+    against = f"{starting_point(args.config)}_tune_1"
+    records = {name: answers(name) for name in (against, run_id)}
     asked = [question for question in questions.values() if all(question["id"] in done for done in records.values())]
     comparable = judged_questions(asked)
     to_judge = [question for question in comparable if args.correctness or not question["answerable"]]
@@ -128,6 +130,9 @@ def main():
         counts = [len(records[name][q["id"]]["searches"]) for q in asked]
         return round(sum(counts) / len(counts), 2)
 
+    def skipped(name):
+        return {q["id"]: bool(records[name][q["id"]]["skipped_reasons"]) for q in asked if q["answerable"]}
+
     def gaps(name):
         return {q["id"]: opens_with_gap(records[name][q["id"]]["answer"]) for q in asked if q["answerable"]}
 
@@ -149,6 +154,7 @@ def main():
             zip(("before", "after"), map(covered, records), strict=True)
         ),
         "opens by saying the articles fall short, answerable questions": changes(*(gaps(n) for n in records)),
+        "no answer given, answerable questions": changes(*(skipped(n) for n in records)),
     }
     # Leave out measures with nothing to compare, such as correctness when only refusals were judged.
     summary = {
@@ -157,7 +163,7 @@ def main():
         if not (values.get("questions") == 0 or None in values.values())
     }
     text = json.dumps(summary, indent=2)
-    (RESULTS / f"{run_id}_vs_{BASELINE}.json").write_text(text + "\n", encoding="utf-8")
+    (RESULTS / f"{run_id}_vs_{against}.json").write_text(text + "\n", encoding="utf-8")
     print(text)
 
 

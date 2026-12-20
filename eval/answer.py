@@ -23,8 +23,18 @@ ENGINES = "projects/support-rag-eval/locations/global/collections/default_collec
 TIMEOUT_SECONDS = 120
 
 
-def load_config(name):
+def read_config(name):
     return yaml.safe_load((EVAL / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def load_config(name):
+    """The settings sent to the API. `based_on` only says what an experiment is compared with, so it is left out."""
+    return {key: value for key, value in read_config(name).items() if key != "based_on"}
+
+
+def starting_point(name):
+    """The config an experiment changes one setting of: the adopted setup it names in `based_on`, or the baseline."""
+    return read_config(name).get("based_on", "baseline")
 
 
 def build_request(question, *, app, model, max_results, rephrase, ignore_low_relevance, preamble):
