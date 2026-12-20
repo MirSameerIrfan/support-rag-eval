@@ -4,6 +4,7 @@ These scores come from the logged responses, so they're free to recompute. Judgi
 complete needs a grader, which has to agree with eval/hand_grades.jsonl first.
 """
 
+import math
 import statistics
 
 
@@ -15,6 +16,15 @@ def hit_at(k, retrieved_ids, article_ids):
 def all_at(k, retrieved_ids, article_ids):
     """Was every needed article in the top k?"""
     return all(i in retrieved_ids[:k] for i in article_ids)
+
+
+def sign_test(gained, lost):
+    """Two-sided exact sign test: how often a split at least this uneven happens if gains and losses were equally likely."""
+    n = gained + lost
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(gained, lost) + 1)) / 2**n
+    return min(1.0, 2 * tail)
 
 
 def citation_accuracy(cited_ids, article_ids):

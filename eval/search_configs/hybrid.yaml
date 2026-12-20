@@ -1,0 +1,29 @@
+# E7, search half: our own search, scored for free against Google's on the 200 answerable tuning questions.
+# Keyword search (BM25) and embedding search each rank the articles, and reciprocal rank fusion combines them.
+# The bot would get the top 10 whole articles. Google's search with rephrasing off gives it at most 10 chunks.
+#
+# Pass mark, written on Dec 20, 2026, before scoring:
+#   Every needed article in the top 10 for more of the 200 questions than Google's search with rephrasing off (159),
+#   with the gained and lost lists unlikely to be chance (sign test, p < 0.05).
+# Reported, not part of the mark: the 27 questions that need several articles (Google: 14), keyword and embedding
+# search on their own, and the seven search failures in docs/failures.md that Google still misses
+# (sim-0186, sim-0104, sim-0169, sim-0066, sim-0004, sim-0138, sim-0197).
+#
+# Result (Dec 20, 2026): failed. Every needed article in the top 10 for 155 of 200, against Google's 159
+# (11 gained, 15 lost, p = 0.56). Multi-article: 13 of 27, against 14.
+# Keyword search alone found 113 and embedding search alone 175 (22 gained, 6 lost against Google, p = 0.004).
+# Fusion gives each list an equal vote, so an article both rank middling beats one that only the strong list ranks
+# first: sim-0179's article was 1st by embeddings, missing from keywords, and 19th after fusion.
+# Given as many articles as Google gave for each question (8 on average), embedding search found 171 against 159
+# (19 gained, 7 lost, p = 0.03). It found all three articles rephrasing off lost (sim-0001, sim-0156, sim-0179),
+# and two of the seven Google still misses (sim-0104 and sim-0169, both ranked 1st).
+# Embedding search alone was chosen after seeing these numbers, so the final test set has to confirm it.
+# The embeddings cost $0.60 (2,983,781 tokens). Search takes 4 ms per question, plus one embedding call.
+
+embedding_model: gemini-embedding-2
+dimensions: 768
+piece_words: 350        # long articles are split into pieces of at most this many words; an article scores as its best piece
+candidates: 100         # how many articles each method ranks before fusion
+rrf_k: 60               # the usual constant: a lower rank adds 1 / (60 + rank)
+top_k: 10
+compare_with: rephrase-off_tune_1

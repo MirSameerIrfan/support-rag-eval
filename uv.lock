@@ -1362,6 +1362,7 @@ dependencies = [
     { name = "google-cloud-discoveryengine" },
     { name = "google-cloud-storage" },
     { name = "google-genai" },
+    { name = "numpy" },
     { name = "pyyaml" },
 ]
 
@@ -1378,6 +1379,7 @@ requires-dist = [
     { name = "google-cloud-discoveryengine", specifier = ">=0.20" },
     { name = "google-cloud-storage", specifier = ">=3.18" },
     { name = "google-genai", specifier = ">=3.9.0" },
+    { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 

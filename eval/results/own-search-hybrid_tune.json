@@ -1,0 +1,268 @@
+{
+  "questions": 200,
+  "summary": {
+    "every needed article in the top 10": {
+      "google": 159,
+      "keyword": 113,
+      "embedding": 175,
+      "hybrid": 155
+    },
+    "a needed article in the top 10": {
+      "google": 170,
+      "keyword": 124,
+      "embedding": 180,
+      "hybrid": 165
+    },
+    "every needed article, multi-article questions": {
+      "google": 14,
+      "keyword": 10,
+      "embedding": 18,
+      "hybrid": 13
+    },
+    "every needed article, as many articles as google gave": {
+      "google": 159,
+      "keyword": 103,
+      "embedding": 171,
+      "hybrid": 148
+    }
+  },
+  "hybrid against google (the pass mark)": {
+    "questions": 200,
+    "before": 159,
+    "after": 155,
+    "gained": [
+      "sim-0004",
+      "sim-0040",
+      "sim-0047",
+      "sim-0065",
+      "sim-0081",
+      "sim-0100",
+      "sim-0113",
+      "sim-0145",
+      "sim-0169",
+      "sim-0186",
+      "sim-0193"
+    ],
+    "lost": [
+      "sim-0016",
+      "sim-0021",
+      "sim-0026",
+      "sim-0053",
+      "sim-0074",
+      "sim-0085",
+      "sim-0094",
+      "sim-0097",
+      "sim-0122",
+      "sim-0137",
+      "sim-0152",
+      "sim-0160",
+      "sim-0175",
+      "sim-0195",
+      "sim-0198"
+    ],
+    "sign test p": 0.5572
+  },
+  "embedding against google": {
+    "questions": 200,
+    "before": 159,
+    "after": 175,
+    "gained": [
+      "sim-0001",
+      "sim-0004",
+      "sim-0028",
+      "sim-0040",
+      "sim-0047",
+      "sim-0050",
+      "sim-0056",
+      "sim-0062",
+      "sim-0081",
+      "sim-0089",
+      "sim-0104",
+      "sim-0105",
+      "sim-0113",
+      "sim-0115",
+      "sim-0136",
+      "sim-0140",
+      "sim-0156",
+      "sim-0168",
+      "sim-0169",
+      "sim-0179",
+      "sim-0190",
+      "sim-0193"
+    ],
+    "lost": [
+      "sim-0077",
+      "sim-0087",
+      "sim-0117",
+      "sim-0135",
+      "sim-0181",
+      "sim-0185"
+    ],
+    "sign test p": 0.0037
+  },
+  "embedding against google, as many articles as google gave": {
+    "questions": 200,
+    "before": 159,
+    "after": 171,
+    "gained": [
+      "sim-0001",
+      "sim-0028",
+      "sim-0050",
+      "sim-0056",
+      "sim-0062",
+      "sim-0081",
+      "sim-0089",
+      "sim-0104",
+      "sim-0105",
+      "sim-0113",
+      "sim-0115",
+      "sim-0136",
+      "sim-0140",
+      "sim-0156",
+      "sim-0168",
+      "sim-0169",
+      "sim-0179",
+      "sim-0190",
+      "sim-0193"
+    ],
+    "lost": [
+      "sim-0077",
+      "sim-0087",
+      "sim-0112",
+      "sim-0117",
+      "sim-0135",
+      "sim-0181",
+      "sim-0185"
+    ],
+    "sign test p": 0.029
+  },
+  "still missed by google (docs/failures.md)": {
+    "sim-0186": {
+      "google": false,
+      "keyword": true,
+      "embedding": false,
+      "hybrid": true,
+      "embedding ranks": [
+        50
+      ],
+      "hybrid ranks": [
+        6
+      ]
+    },
+    "sim-0104": {
+      "google": false,
+      "keyword": false,
+      "embedding": true,
+      "hybrid": false,
+      "embedding ranks": [
+        1
+      ],
+      "hybrid ranks": [
+        15
+      ]
+    },
+    "sim-0169": {
+      "google": false,
+      "keyword": false,
+      "embedding": true,
+      "hybrid": true,
+      "embedding ranks": [
+        1
+      ],
+      "hybrid ranks": [
+        6
+      ]
+    },
+    "sim-0066": {
+      "google": false,
+      "keyword": false,
+      "embedding": false,
+      "hybrid": false,
+      "embedding ranks": [
+        18
+      ],
+      "hybrid ranks": [
+        40
+      ]
+    },
+    "sim-0004": {
+      "google": false,
+      "keyword": true,
+      "embedding": true,
+      "hybrid": true,
+      "embedding ranks": [
+        7
+      ],
+      "hybrid ranks": [
+        5
+      ]
+    },
+    "sim-0138": {
+      "google": false,
+      "keyword": false,
+      "embedding": false,
+      "hybrid": false,
+      "embedding ranks": [
+        14,
+        43
+      ],
+      "hybrid ranks": [
+        9,
+        20
+      ]
+    },
+    "sim-0197": {
+      "google": false,
+      "keyword": false,
+      "embedding": false,
+      "hybrid": false,
+      "embedding ranks": [
+        25,
+        15
+      ],
+      "hybrid ranks": [
+        28,
+        22
+      ]
+    }
+  },
+  "lost by rephrasing off": {
+    "sim-0001": {
+      "google": false,
+      "keyword": false,
+      "embedding": true,
+      "hybrid": false,
+      "embedding ranks": [
+        4
+      ],
+      "hybrid ranks": [
+        11
+      ]
+    },
+    "sim-0156": {
+      "google": false,
+      "keyword": false,
+      "embedding": true,
+      "hybrid": false,
+      "embedding ranks": [
+        2
+      ],
+      "hybrid ranks": [
+        21
+      ]
+    },
+    "sim-0179": {
+      "google": false,
+      "keyword": false,
+      "embedding": true,
+      "hybrid": false,
+      "embedding ranks": [
+        1
+      ],
+      "hybrid ranks": [
+        19
+      ]
+    }
+  },
+  "search time per question, ms (embedding the question not included)": 4.0
+}

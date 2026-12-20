@@ -17,6 +17,8 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python eval/compare_runs.py --config <name>`: compare an experiment with its starting point; add `--run` to judge the missing answers (costs money)
 - `uv run python eval/compare_pairs.py --config <name>`: judge an experiment's answers side by side with its starting point's; `--sheet` writes a blind sheet for hand picks, `--run` judges (costs money)
 - `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
+- `uv run python eval/embeddings.py`: count the article pieces and the cost of embedding them; add `--run` to embed them (costs money)
+- `uv run python eval/own_search.py`: score our own search (E7) against Google's on the tuning set, for free; add `--run` to embed missing questions first
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
 
@@ -41,6 +43,13 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - A made-up claim can hide in a good overall support score. Check the score of each claim too.
 - Support scores don't separate good answers from flawed ones: correct answers averaged 0.65 and partial ones 0.66 over 43 hand-graded answers. So there is no confidence gate.
 - Citation accuracy (the share of cited articles on the expected list) is only 24%, mostly because the bot cites about 4 articles and WixQA usually lists 1. Report the share of answers citing at least one expected article too: 160 of 200 with rephrasing off. Of 10 sampled answers citing none, about 7 cite articles that also answer the question (2 checked against the text, 5 by title) and 3 are real problems: a search miss, an expected article retrieved but not used, and a confident wrong answer (`sim-0169` describes a 301 redirect for something the expected article says isn't possible).
+
+## Own search (E7)
+
+- `eval/search_configs/` holds our own search settings, apart from the Answer API configs in `eval/configs/`. The pass mark goes in the file before scoring, as for experiments.
+- Embeddings come from `gemini-embedding-2` on Vertex AI, which is real money, not credit. It has no task setting: prefix questions with `task: search result | query: ` and articles with `title: ... | text: `. Put each text in its own `Content`, or a list of texts comes back as one combined vector.
+- Embedding search alone beat Google's search: 171 of 200 against 159 with as many articles as Google gave (p = 0.03), and 175 with the top 10. Fusing it with keyword search (113 alone) made it worse, at 155, because each list gets an equal vote. It was chosen after seeing the numbers, so the final test set has to confirm it.
+- The bot reads chunks, not whole articles, so check a failure against the text it was given. `docs/failures.md` has a case where the right article was found but not the part with the answer.
 
 ## WixQA
 
