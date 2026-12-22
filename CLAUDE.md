@@ -19,6 +19,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
 - `uv run python eval/embeddings.py`: count the article pieces and the cost of embedding them; add `--run` to embed them (costs money)
 - `uv run python eval/own_search.py`: score our own search (E7) against Google's on the tuning set, for free; add `--run` to embed missing questions first
+- `uv run python eval/own_answer.py "<question>" --config best`: answer one question with our own pipeline (costs money); without a question it shows a config's tuning questions left, `--run` answers them and `--judge` judges the refusals (costs money)
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
 
@@ -27,7 +28,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
 - **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each run on it once.
 - **One change per experiment.** Every config differs from its starting point in one setting, until `best`. The starting point is `baseline`, or for search experiments after E2, the adopted setup named in `based_on` (`rephrase-off`). `compare_runs.py` and `compare_pairs.py` compare with it. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
-- **`answer.py` is the only caller of the Answer API.** The eval harness and the demo backend (Python, FastAPI) both use it. It logs every call to `eval/runs/`.
+- **`answer.py` is the only caller of the Answer API.** The eval harness uses it for Google's answers. The demo backend (Python, FastAPI) uses our own pipeline, `own_answer.py`, with `best`. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
 - **Auth is application default credentials.** No API keys in code. Pass the Google Cloud project explicitly rather than relying on the gcloud default.
 
@@ -50,6 +51,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - Embeddings come from `gemini-embedding-2` on Vertex AI, which is real money, not credit. It has no task setting: prefix questions with `task: search result | query: ` and articles with `title: ... | text: `. Put each text in its own `Content`, or a list of texts comes back as one combined vector.
 - Embedding search alone beat Google's search: 171 of 200 against 159 with as many articles as Google gave (p = 0.03), and 175 with the top 10. Fusing it with keyword search (113 alone) made it worse, at 155, because each list gets an equal vote. It was chosen after seeing the numbers, so the final test set has to confirm it.
 - The answer half (`eval/own_answer.py`, `eval/search_configs/embedding-answer.yaml`) gives `gemini-3.5-flash` the top 8 articles. Grounded Generation isn't available to this project (501). On 80 tuning questions it passed all three marks: 19 of 20 proper refusals against 15, no more answers opening with a gap (6 of 60 each), and 10 blind picks against 4. It costs $0.024 an answer, real money, mostly thinking tokens, and is about 2.5 s slower. Its logs carry a `record`, which `compare_runs.answers` reads as is.
+- `eval/search_configs/best.yaml` is frozen (Dec 22, 2026): E7's answer pipeline exactly as tested. Don't change it; the final test set and the demo both use it. E5 (a larger writer) and a lower thinking level were dropped.
 - The bot reads chunks, not whole articles, so check a failure against the text it was given. `docs/failures.md` has a case where the right article was found but not the part with the answer.
 
 ## WixQA

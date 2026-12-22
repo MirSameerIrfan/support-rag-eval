@@ -1,0 +1,38 @@
+# The best setup, frozen on Dec 22, 2026: E7's answer pipeline exactly as tested on the tuning set
+# (embedding-answer.yaml). Don't change it: the final test set and the demo both use it.
+#
+# Our embedding search finds the top 8 articles for the customer's own words, searching once, as E2 found best, and
+# gemini-3.5-flash writes the answer from them, citing them by number.
+#
+# How it got here, on the tuning set:
+#   - Search: Google's, with rephrasing off, found every needed article for 159 of 200 questions. Our embedding search
+#     found 171 with as many articles (p = 0.03). Fusing in keyword search made it worse (hybrid.yaml).
+#   - Answers, against Google's with rephrasing off, on 80 questions: 19 of 20 proper refusals against 15, no more
+#     answers opening with a gap, and 10 blind picks against 4.
+#   - Left out: 5 and 25 results (E4) and the low-relevance filter (E6) failed, and they're Answer API settings anyway.
+#     E5 (a larger writer) and a lower thinking level were dropped on Dec 22: the blind picks showed the two writers
+#     about even, and 3 of the 4 incorrect hand-graded answers came from search misses.
+#   - Embedding search alone was chosen after seeing the numbers, so the final test set has to confirm it.
+#
+# On the tuning set it cost $0.024 an answer, real money, and took 6.5 s typically and 10.7 s when slow.
+
+embeddings_from: hybrid          # the embedding model, size and pieces used for search
+articles: 8                      # Google's search gave the bot 8 articles on average
+long_article_words: 1200         # a longer article is given as its best-matching pieces instead
+long_article_pieces: 3
+writer: gemini-3.5-flash
+instructions: |
+  You are a customer support assistant for Wix. Answer the customer's question using only the numbered help articles
+  below.
+
+  - Give the steps the customer needs in order, with the exact menu and button names from the articles. Don't leave out
+    a step they need. Extra detail is fine when the articles support it.
+  - If the articles give general steps that apply to the customer's case, such as how to edit or move any element, use
+    them, even when the articles don't name the customer's exact feature.
+  - If the articles don't answer the question, say that the articles you have don't cover it, and suggest contacting
+    Wix Customer Care. Don't say Wix doesn't offer something unless an article says so.
+  - Never guess about the customer's own account, payments, orders or decisions Wix staff make. Say you can't see
+    them, and point to where they can check or who can help.
+  - If the question could mean two different things, answer the more likely one and briefly cover the other.
+  - After each sentence that uses an article, cite it by number in square brackets, like [2].
+  - Write in plain, friendly language, using Markdown for steps and headings.
