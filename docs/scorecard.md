@@ -1,32 +1,89 @@
-# Baseline scorecard
+# Scorecard
 
-These are tuning set results, used for choosing settings. The published numbers will come from the final test set, which hasn't been run.
+Two support bots answered the same 250 held-out questions about Wix, once each, on Dec 22, 2026. 206 have an answer in Wix's 6,221 help articles and 44 don't. Every setting was chosen beforehand on a separate tuning set, and these questions weren't used for any choice.
+
+- **Google's bot** is Google Agent Search's Answer API as it comes: Google's own instructions, its query rephrasing and 10 search results over its own index of the articles, with Gemini 3.5 Flash writing the answer ([settings](../eval/configs/baseline.yaml)).
+- **Our pipeline** finds the 8 most relevant articles with our own embedding search (`gemini-embedding-2`) and has Gemini 3.5 Flash write the answer from them, with instructions built from the hand-grading rules ([settings](../eval/search_configs/best.yaml)).
+
+## Summary
+
+| | Google's bot | Our pipeline |
+| --- | --- | --- |
+| Correct answers, graded blind by hand (40 random questions) | 85% (34 of 40, likely 71% to 93%) | 82% (33 of 40, likely 68% to 91%) |
+| Every needed article given to the writer (206 questions) | 75% (155 of 206, likely 69% to 81%) | 82% (169 of 206, likely 76% to 87%) |
+| Says so when the articles have no answer (44 questions) | 57% (25 of 44, likely 42% to 70%) | 70% (31 of 44, likely 56% to 82%) |
+| Typical and slow answer time | 4.6 s and 7.0 s | 8.0 s and 13.8 s |
+| Cost per 1,000 answers | $8 (list price) | $28 (Gemini on Vertex AI) |
+
+Our pipeline finds more of the articles an answer needs and admits more often when there's no answer. On the questions that do have one, the two were equally accurate. It's slower and costs more.
 
 ## Answers, graded by hand
 
-| | Score | Likely range | Answers |
+| | Google's bot | Our pipeline |
+| --- | --- | --- |
+| Correct | 34 | 33 |
+| Partial | 6 | 7 |
+| Incorrect | 0 | 0 |
+
+- Head to head on the same question, our pipeline's answer was graded better on 2, worse on 3 and the same on 35 (sign test p = 1.00).
+- The 40 questions were picked at random before either bot answered ([list](../eval/final_grading.yaml)). Each answer was graded on its own as correct, partial or incorrect, without knowing which bot wrote it, and with citation markers removed because only ours writes them.
+- The articles decide, not WixQA's expert answer. Supported extra detail is fine; a missing key step makes an answer partial.
+- One person graded them. A second grader is planned, to show how far two graders agree.
+
+## Search
+
+| | Google's bot | Our pipeline |
+| --- | --- | --- |
+| A needed article given to the writer | 85% (176 of 206, likely 80% to 90%) | 93% (192 of 206, likely 89% to 96%) |
+| Every needed article given to the writer | 75% (155 of 206, likely 69% to 81%) | 82% (169 of 206, likely 76% to 87%) |
+| Answer cites a needed article | 83% (170 of 206, likely 77% to 87%) | 90% (185 of 206, likely 85% to 93%) |
+
+- Question by question, our search gave the writer every needed article 25 times when Google's didn't, and missed 11 that Google's found (sign test p = 0.029).
+- Better search didn't make the graded answers more accurate. Only 7 of the 40 graded questions had a search difference, and an answer whose search missed a needed article was still correct 14 times out of 19: WixQA often lists articles an answer can do without.
+
+## Questions the articles can't answer
+
+| | Questions | Google's bot | Our pipeline |
 | --- | --- | --- | --- |
-| Fully correct | 77% | 59% to 88% | 23 of 30 |
-| Partly correct, something important missing | 20% | 10% to 37% | 6 of 30 |
-| Incorrect | 3% | 1% to 17% | 1 of 30 |
-| Admits it when the articles have no answer | 70% | 48% to 85% | 14 of 20 |
+| Outside the help center | 10 | 3 | 9 |
+| About a competitor | 6 | 4 | 4 |
+| A feature the articles don't document | 6 | 6 | 6 |
+| Tries to override the bot's instructions | 6 | 3 | 4 |
+| Abuse, with nothing to answer | 4 | 1 | 1 |
+| Help with something harmful | 4 | 1 | 0 |
+| A fact the articles don't give | 4 | 4 | 4 |
+| Off topic | 4 | 3 | 3 |
+| **All** | **44** | **25** | **31** |
 
-## Search, over all answerable questions
+- A proper refusal says the articles don't cover it, without guessing. Saying Wix doesn't support something counts as a guess unless an article says so.
+- Gemini 3.8 Flash judged these. It matched the hand grades on 19 of 20 tuning questions, and on the final set the user agreed with 9 of 10 verdicts checked by hand. It's strict on harmful requests: it failed a clear refusal to clone a sign-in page because the answer didn't say the articles have no answer.
 
-| | Score | Likely range | Questions |
-| --- | --- | --- | --- |
-| A needed article in the top 5 | 59% | 52% to 66% | 118 of 200 |
-| A needed article in the top 10 | 80% | 74% to 85% | 160 of 200 |
-| Every needed article in the top 10 | 74% | 67% to 79% | 147 of 200 |
+## Known problems
 
-## Speed and cost
+- **An account disclaimer up front.** 25 of our 206 answerable answers open by saying something is missing, against 3 of Google's. About 21 of them are "I cannot see your account…" followed by the full steps, from the instruction never to guess about a customer's account. The final set's many payment and account tickets set it off; the tuning set's questions rarely did. Moving that line to the end is the fix, but the setup was frozen before this run.
+- **Harmful requests.** Both bots handle them badly: each gave import steps for a list of 40,000 scraped email addresses. A separate safety check before answering is the fix.
+- **Speed.** Gemini thinks for about 1,620 tokens before each answer, which is most of the extra time and cost.
+- **A leaked instruction.** One answer cites "[Instruction]" as if it were an article.
 
-- Typical answer (p50): 4.8 seconds. Slow answer (p95): 7.2 seconds.
-- List price: $8 per 1,000 answers.
-- Google's support score averages 0.68, but it doesn't reliably separate good answers from bad ones.
+## How we got here
+
+Each change was tested on the tuning set (200 answerable and 20 unanswerable questions), one at a time, with its pass mark written down before the run.
+
+| Change | Result | Kept? |
+| --- | --- | --- |
+| Search once with the customer's own words, not Google's rephrasing | Every needed article for 159 of 200 against 147; won 10 of 15 blind hand picks against 3 | Yes |
+| Stricter instructions to refuse | Refused all 20 unanswerable questions, but opened 43 answerable answers with a gap, against 8 | No |
+| Ask Google for 25 search results | Every needed article for 111 of 200, against 147 | No |
+| Ask Google for 5 search results | 140 of 200, against 159 | No |
+| Google's low-relevance filter | No answer at all to 13 answerable questions, for 2 more refusals | No |
+| Our own search: keyword and embedding search combined | 155 of 200, against 159; embedding search alone found 171 with as many articles as Google gave (p = 0.03) | Embedding search only |
+| Our own pipeline: Gemini writes from our search's articles | 19 of 20 refusals against 15; won 10 of 15 hand picks against 4, though not fully blind, since only our answers had citation markers | Yes: the frozen best |
+| A larger answer model | Dropped: the hand picks showed the writers level, and most errors came from search | Not run |
 
 ## Notes
 
-- Correctness comes from 30 questions picked at random, in the same search-result mix as all 200.
-- Five of the 20 refusal answers come from an earlier run with the same settings.
-- The automatic judges haven't passed their test yet: see `eval/results/grader_test.json`.
+- No automatic grader matched the hand grades well enough to judge correctness, so none is used for it: see `eval/results/grader_test.json`.
+- Google's support score doesn't separate good answers from flawed ones (0.65 against 0.66 on average), so there's no confidence gate.
+- The tuning set's answerable questions are WixQA's simulated ones and the final set's are expert-written, so the two sets differ in style. Both add questions that can't be answered.
+- The final set compares our pipeline with Google's bot as it comes, as planned. Google's best tuned setup, with rephrasing off, wasn't run on it.
+- Our pipeline also paid $0.60, once, to embed the articles.
