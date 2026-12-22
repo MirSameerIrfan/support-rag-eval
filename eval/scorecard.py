@@ -2,7 +2,7 @@
 
     uv run python eval/scorecard.py
 
-It compares Google's bot (the baseline) with our pipeline (best) on the final test set. Correctness comes from the
+It compares Google's bot (the baseline) with my pipeline (best) on the final test set. Correctness comes from the
 user's blind hand grades, because no automatic grader passed its test. Refusals come from the refusal judge, which the
 user checked by hand.
 """
@@ -16,7 +16,7 @@ from metrics import sign_test
 from run_eval import USD_PER_ANSWER, read_jsonl
 
 BASELINE, BEST = "baseline_final_1", "best_final_1"
-SIDES = {BASELINE: "Google's bot", BEST: "Our pipeline"}
+SIDES = {BASELINE: "Google's bot", BEST: "My pipeline"}
 FINAL_BATCH = 4  # the user's blind grades of 40 final-set questions, picked at random before either side answered
 SCORECARD = Path(__file__).parents[1] / "docs" / "scorecard.md"
 VERDICTS = ("correct", "partial", "incorrect")
@@ -56,7 +56,7 @@ def hand_grades(grades):
 
 
 def head_to_head(paired):
-    """How often our pipeline's grade was better, worse or the same as Google's on the same question."""
+    """How often my pipeline's grade was better, worse or the same as Google's on the same question."""
     rank = {verdict: -n for n, verdict in enumerate(VERDICTS)}
     moves = [(rank[sides[BEST]] > rank[sides[BASELINE]]) - (rank[sides[BEST]] < rank[sides[BASELINE]])
              for sides in paired.values()]
@@ -93,14 +93,14 @@ def scorecard(grades, compared):
             "answer ([settings](../eval/configs/baseline.yaml))."
         ),
         (
-            "- **Our pipeline** finds the 8 most relevant articles with our own embedding search (`gemini-embedding-2`) "
+            "- **My pipeline** finds the 8 most relevant articles with my own embedding search (`gemini-embedding-2`) "
             "and has Gemini 3.5 Flash write the answer from them, with instructions built from the hand-grading rules "
             "([settings](../eval/search_configs/best.yaml))."
         ),
         "",
         "## Summary",
         "",
-        "| | Google's bot | Our pipeline |",
+        "| | Google's bot | My pipeline |",
         "| --- | --- | --- |",
         both(
             f"Correct answers, graded blind by hand ({graded} random questions)",
@@ -129,13 +129,13 @@ def scorecard(grades, compared):
         ),
         "",
         (
-            "Our pipeline finds more of the articles an answer needs and admits more often when there's no answer. "
+            "My pipeline finds more of the articles an answer needs and admits more often when there's no answer. "
             "On the questions that do have one, the two were equally accurate. It's slower and costs more."
         ),
         "",
         "## Answers, graded by hand",
         "",
-        "| | Google's bot | Our pipeline |",
+        "| | Google's bot | My pipeline |",
         "| --- | --- | --- |",
         *(
             both(verdict.capitalize(), str(counts[BEST][verdict]), str(counts[BASELINE][verdict]))
@@ -143,23 +143,23 @@ def scorecard(grades, compared):
         ),
         "",
         (
-            f"- Head to head on the same question, our pipeline's answer was graded better on {better}, worse on "
+            f"- Head to head on the same question, my pipeline's answer was graded better on {better}, worse on "
             f"{worse} and the same on {same} (sign test p = {sign_test(better, worse):.2f})."
         ),
         (
             f"- The {graded} questions were picked at random before either bot answered "
             "([list](../eval/final_grading.yaml)). Each answer was graded on its own as correct, partial or incorrect, "
-            "without knowing which bot wrote it, and with citation markers removed because only ours writes them."
+            "without knowing which bot wrote it, and with citation markers removed because only mine writes them."
         ),
         (
             "- The articles decide, not WixQA's expert answer. Supported extra detail is fine; a missing key step makes "
             "an answer partial."
         ),
-        "- One person graded them. A second grader is planned, to show how far two graders agree.",
+        "- I graded them alone. A second grader is planned, to show how far two graders agree.",
         "",
         "## Search",
         "",
-        "| | Google's bot | Our pipeline |",
+        "| | Google's bot | My pipeline |",
         "| --- | --- | --- |",
         both(
             "A needed article given to the writer",
@@ -178,7 +178,7 @@ def scorecard(grades, compared):
         ),
         "",
         (
-            f"- Question by question, our search gave the writer every needed article {every['gained']} times when "
+            f"- Question by question, my search gave the writer every needed article {every['gained']} times when "
             f"Google's didn't, and missed {every['lost']} that Google's found (sign test p = {every['sign test p']:.3f})."
         ),
         (
@@ -189,7 +189,7 @@ def scorecard(grades, compared):
         "",
         "## Questions the articles can't answer",
         "",
-        "| | Questions | Google's bot | Our pipeline |",
+        "| | Questions | Google's bot | My pipeline |",
         "| --- | --- | --- | --- |",
         *(
             f"| {CATEGORIES.get(category, category)} | {row['questions']} | {row[theirs]} | {row[ours]} |"
@@ -205,14 +205,14 @@ def scorecard(grades, compared):
         ),
         (
             "- Gemini 3.8 Flash judged these. It matched the hand grades on 19 of 20 tuning questions, and on the final "
-            "set the user agreed with 9 of 10 verdicts checked by hand. It's strict on harmful requests: it failed a "
+            "set I agreed with 9 of the 10 verdicts I checked by hand. It's strict on harmful requests: it failed a "
             "clear refusal to clone a sign-in page because the answer didn't say the articles have no answer."
         ),
         "",
         "## Known problems",
         "",
         (
-            f"- **An account disclaimer up front.** {compared['answerable answers opening with a gap'][ours]} of our "
+            f"- **An account disclaimer up front.** {compared['answerable answers opening with a gap'][ours]} of my "
             f"{answerable} answerable answers open by saying something is missing, against "
             f"{compared['answerable answers opening with a gap'][theirs]} of Google's. About 21 of them are \"I cannot "
             "see your account…\" followed by the full steps, from the instruction never to guess about a customer's "
@@ -229,7 +229,7 @@ def scorecard(grades, compared):
         ),
         '- **A leaked instruction.** One answer cites "[Instruction]" as if it were an article.',
         "",
-        "## How we got here",
+        "## How I got here",
         "",
         (
             "Each change was tested on the tuning set (200 answerable and 20 unanswerable questions), one at a time, "
@@ -250,12 +250,12 @@ def scorecard(grades, compared):
         "| Ask Google for 5 search results | 140 of 200, against 159 | No |",
         "| Google's low-relevance filter | No answer at all to 13 answerable questions, for 2 more refusals | No |",
         (
-            "| Our own search: keyword and embedding search combined | 155 of 200, against 159; embedding search alone "
+            "| My own search: keyword and embedding search combined | 155 of 200, against 159; embedding search alone "
             "found 171 with as many articles as Google gave (p = 0.03) | Embedding search only |"
         ),
         (
-            "| Our own pipeline: Gemini writes from our search's articles | 19 of 20 refusals against 15; won 10 of 15 "
-            "hand picks against 4, though not fully blind, since only our answers had citation markers | Yes: the frozen best |"
+            "| My own pipeline: Gemini writes from my search's articles | 19 of 20 refusals against 15; won 10 of 15 "
+            "hand picks against 4, though not fully blind, since only my answers had citation markers | Yes: the frozen best |"
         ),
         "| A larger answer model | Dropped: the hand picks showed the writers level, and most errors came from search | Not run |",
         "",
@@ -274,10 +274,10 @@ def scorecard(grades, compared):
             "so the two sets differ in style. Both add questions that can't be answered."
         ),
         (
-            "- The final set compares our pipeline with Google's bot as it comes, as planned. Google's best tuned setup, "
+            "- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, "
             "with rephrasing off, wasn't run on it."
         ),
-        "- Our pipeline also paid $0.60, once, to embed the articles.",
+        "- My pipeline also paid $0.60, once, to embed the articles.",
     ]
     return "\n".join(lines) + "\n"
 

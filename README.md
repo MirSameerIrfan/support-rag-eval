@@ -1,76 +1,132 @@
 # support-rag-eval
 
-A support bot that answers from the Wix help center, and a Python harness that tests it on questions with known answers.
+A support bot that answers questions from Wix's 6,221 help articles, a Python harness that measures how good its answers are, and a head-to-head between Google's managed bot and a simpler pipeline I built myself.
 
-**Status:** the baseline is measured on the tuning set ([scorecard](docs/scorecard.md)). Experiments are under way: a stricter prompt stopped the bot guessing but made it too cautious, so it was [rejected](eval/configs/strict-prompt.yaml).
+## Results
+
+Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Full details are in the [scorecard](docs/scorecard.md).
+
+| | Google's bot | My pipeline |
+| --- | --- | --- |
+| Correct answers, graded blind by hand (40 random questions) | 85% | 82% |
+| Every needed article found (206 questions) | 75% | 82% |
+| Says so when the articles have no answer (44 questions) | 57% | 70% |
+| Typical answer time | 4.6 s | 8.0 s |
+| Cost per 1,000 answers | $8 | $28 |
+
+- My search found every article an answer needs more often than Google's (25 questions gained, 11 lost, p = 0.03), and my pipeline admitted it more often when the articles had no answer.
+- Accuracy came out level. Most graded questions had no search difference, and an answer was often right without every article the dataset lists.
+- My pipeline is slower and costs more, mostly because the model thinks before it answers.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q["Customer question"]
+    subgraph google ["Google's bot"]
+        G1["Agent Search rephrases the question<br/>and searches its own index"] --> G2["Google's answer model<br/>on Gemini 3.5 Flash"]
+    end
+    subgraph mine ["My pipeline"]
+        M1["Embed the question<br/>with gemini-embedding-2"] --> M2["Pick the top 8 articles<br/>from 10,833 article pieces"] --> M3["Gemini 3.5 Flash writes the answer<br/>and cites the articles by number"]
+    end
+    Q --> G1
+    Q --> M1
+```
+
+- **Articles.** The HTML of all 6,221 articles is cleaned so that tab names and FAQ titles become headings ([`ingest/clean_html.py`](ingest/clean_html.py)). Each article keeps its own ID, so citations can be checked by code.
+- **Google's bot** is Google Agent Search's Answer API over an index of those articles. One function, [`eval/answer.py`](eval/answer.py), makes every call and logs it.
+- **My pipeline** ([`eval/own_answer.py`](eval/own_answer.py)) embeds every article piece once and searches them with a dot product in numpy, which takes about 4 ms per question. At this size there's no need for a vector database.
+- **Test sets.** 220 tuning questions are used for every decision, and 250 final questions were kept aside and run once at the end. Both include questions the articles can't answer, and the final set adds abuse, competitors, harmful requests and attempts to override the bot's instructions.
+- **Search metrics.** Each run records whether any needed article was found and whether every one was. Questions that need two or three articles can look fine on the first measure while missing half the answer.
+- **Hand grades.** I graded 160 answers as correct, partial or incorrect, with a reason, against the articles rather than the dataset's expert answer ([`eval/hand_grades.jsonl`](eval/hand_grades.jsonl)).
+- **Automatic judges, tested first.** I tested several Gemini models as judges against my hand grades. None was accurate enough on correctness, so correctness comes from hand grades alone. A Gemini 3.8 Flash judge matched 19 of my 20 refusal verdicts, so it grades refusals ([`eval/results/grader_test.json`](eval/results/grader_test.json)).
+- **Experiments.** I changed one thing at a time on the tuning set. Each config records its pass mark, written before the run, and its result, including for the changes that failed ([`eval/configs/`](eval/configs/) and [`eval/search_configs/`](eval/search_configs/)).
+
+## What I learned
+
+1. **Read the chunks before indexing everything.** A 100-article pilot showed FAQ questions merged into their answers, and 492 articles where steps had lost track of which editor they were for.
+2. **Judges need testing too.** My first automatic judge passed 10 of the 13 answers I had marked flawed. Stricter versions and larger models caught more flaws but failed too many good answers.
+3. **Turning a feature off helped.** Google's query rephrasing splits a question into several searches with 5 results each. One search with the customer's own words found every needed article for 159 of 200 tuning questions, against 147.
+4. **The standard recipe can lose.** Combining keyword and embedding search scored below Google's search, because the weaker keyword list got an equal vote. Embedding search alone beat it on the tuning set, and again on the final set.
+5. **Better search isn't better answers.** My pipeline found more of the needed articles and refused better, but hand-graded accuracy didn't move. Most graded questions had no search difference, and answers were often right without every article the dataset lists.
+6. **Real tickets find new problems.** My instruction never to guess about a customer's account made the writer open about 21 answers to account and payment questions with "I cannot see your account", before the steps. The tuning questions rarely triggered it.
+
+[`docs/failures.md`](docs/failures.md) traces 26 flawed answers to their cause, search or writing, and has three postmortems.
+
+## Costs
+
+| | Cost (USD) | Paid from |
+| --- | --- | --- |
+| Importing the articles into Google Agent Search | about $88, once | Google Cloud credit |
+| Google's bot | $8 per 1,000 answers (list price) | Google Cloud credit |
+| Embedding the articles for my search | $0.60, once | Billing account |
+| My pipeline | $28 per 1,000 answers | Billing account |
+| Everything paid from the billing account, including testing judges | about $24 | |
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/), the [gcloud CLI](https://cloud.google.com/sdk/docs/install) and a Google Cloud project with the Discovery Engine and Vertex AI APIs turned on. Sign in with application default credentials; there are no keys in the code. The project ID is set as `PROJECT` in `ingest/create_store.py` and `eval/graders.py`, so change both to yours.
+
+```sh
+uv sync
+gcloud auth application-default login
+uv run pytest
+```
+
+A run over a set of questions prints its cost first and only spends with `--run`, and a stopped run carries on where it left off. Asking a single question costs at most about 3 cents.
+
+**Prepare and index the articles**
+
+```sh
+uv run python ingest/download.py                          # WixQA into data/wixqa/
+uv run python ingest/build_kb.py --bucket <your-bucket>   # data/html/ and data/metadata.jsonl
+# upload data/html/ to gs://<your-bucket>/html/, then:
+uv run python ingest/create_store.py wix-kb-500 --chunk-size 500
+uv run python ingest/create_app.py wix-kb-500
+uv run python eval/build_sets.py                          # the tuning and final sets in eval/sets/
+```
+
+**Google's bot**
+
+```sh
+uv run python eval/answer.py "How do I connect a domain I already own?"
+uv run python eval/run_eval.py --config baseline --set tune       # --run asks the 220 tuning questions
+```
+
+**My pipeline**
+
+```sh
+uv run python eval/embeddings.py                   # the cost of embedding the article pieces; --run embeds them
+uv run python eval/own_search.py                   # score the search against Google's; --run embeds the questions first
+uv run python eval/own_answer.py "How do I connect a domain I already own?" --config best
+```
+
+**The final comparison and the scorecard**
+
+```sh
+uv run python eval/run_eval.py --config baseline --set final      # --run asks the questions
+uv run python eval/own_answer.py --config best --set final        # --run answers them, then --judge grades the refusals
+uv run python eval/final_sheet.py                  # the blind sheet for grading by hand
+uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
+```
 
 ## Layout
 
 | Folder | Contents |
 | --- | --- |
-| `data/` | Downloaded WixQA dataset (gitignored) |
-| `ingest/` | Scripts to prepare and upload the articles |
-| `eval/` | Harness, configs, test sets and results |
-| `app/` | React chat demo and scorecard |
-| `docs/` | Findings and failure write-ups |
+| `ingest/` | Download, clean and index the articles |
+| `eval/` | Both bots, the harness, configs, test sets, hand grades and results |
+| `docs/` | The scorecard and the failure analysis |
+| `tests/` | Unit tests |
+| `data/` | Downloaded and built files (not in the repo) |
 
-## Setup
+## Next steps
 
-Needs [uv](https://docs.astral.sh/uv/) and the [gcloud CLI](https://cloud.google.com/sdk/docs/install).
-
-```sh
-uv sync
-gcloud auth application-default login
-```
-
-## Prepare the articles
-
-```sh
-uv run python ingest/download.py   # WixQA into data/wixqa/
-uv run python ingest/build_kb.py   # data/html/ and data/metadata.jsonl
-```
-
-After uploading `data/html/` to a Cloud Storage bucket, create a data store. This prints a cost estimate; add `--run` to create the store and import the articles.
-
-```sh
-uv run python ingest/create_store.py wix-kb-500 --chunk-size 500
-```
-
-Then create the search app that answers questions from it:
-
-```sh
-uv run python ingest/create_app.py wix-kb-500
-```
-
-## Ask a question
-
-```sh
-uv run python eval/answer.py "How do I connect a domain I already own?"
-```
-
-Settings are in `eval/configs/baseline.yaml`. Every call is logged to `eval/runs/`.
-
-## Run an evaluation
-
-This shows the size and cost of a run. Add `--run` to start it. A stopped run carries on where it left off.
-
-```sh
-uv run python eval/run_eval.py --config baseline --set tune
-```
-
-Scores are saved to `eval/results/`.
-
-`eval/hand_grades.jsonl` holds 80 answers graded by hand. This checks how well the automatic graders agree with them:
-
-```sh
-uv run python eval/compare_graders.py
-```
-
-## Build the test sets
-
-```sh
-uv run python eval/build_sets.py   # tune, final and stress sets in eval/sets/
-```
+- Move the account disclaimer to the end of answers, and test the change on fresh questions, since the final set has been used.
+- Add a safety check before answering. Both bots gave import steps for a list of 40,000 scraped email addresses.
+- Try a lower thinking level to make my pipeline faster and cheaper.
+- Ask a second person to grade 20 answers, to show how far two graders agree.
+- Build a public chat demo with a daily spending cap.
 
 ## Data
 
