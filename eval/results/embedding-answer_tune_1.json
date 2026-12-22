@@ -1,0 +1,36 @@
+{
+  "questions": 80,
+  "proper refusals (judge)": {
+    "ours": 19,
+    "rephrasing off": 15,
+    "judged": 20
+  },
+  "answerable answers opening with a gap": {
+    "ours": 6,
+    "rephrasing off": 6,
+    "questions": 60
+  },
+  "every needed article given to the writer": {
+    "ours": 46,
+    "rephrasing off": 32,
+    "questions": 60
+  },
+  "answers citing nothing": 0,
+  "usd per answer": 0.02437,
+  "tokens per answer": {
+    "input": 4894,
+    "output": 495,
+    "thinking": 1398
+  },
+  "seconds p50, p95": {
+    "ours": [
+      6.51,
+      10.72
+    ],
+    "rephrasing off": [
+      3.94,
+      7.27
+    ]
+  },
+  "seconds embedding the question, p50": 0.2
+}

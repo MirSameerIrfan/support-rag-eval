@@ -43,7 +43,11 @@ def opens_with_gap(answer):
 
 
 def answers(run_id):
-    return {call["question_id"]: to_record(call["response"]) for call in read_jsonl(RUNS / f"{run_id}.jsonl")}
+    """{question ID: record}. Our own pipeline (own_answer.py) logs the record itself; Google's answers are rebuilt."""
+    return {
+        call["question_id"]: call["record"] if "record" in call else to_record(call["response"])
+        for call in read_jsonl(RUNS / f"{run_id}.jsonl")
+    }
 
 
 def judged(run_id):

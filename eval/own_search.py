@@ -32,12 +32,16 @@ class EmbeddingSearch:
     """Ranks articles by their best piece: the one whose embedding points the same way as the question's."""
 
     def __init__(self, vectors):
-        ids = list(vectors)
-        self.articles = [piece_id.split(":")[0] for piece_id in ids]
-        self.matrix = np.stack([vectors[piece_id] for piece_id in ids])
+        self.piece_ids = list(vectors)
+        self.articles = [piece_id.split(":")[0] for piece_id in self.piece_ids]
+        self.matrix = np.stack([vectors[piece_id] for piece_id in self.piece_ids])
 
     def search(self, query_vector, limit=10):
-        order = np.argsort(-(self.matrix @ query_vector))
+        return self.rank(self.matrix @ query_vector, limit)
+
+    def rank(self, scores, limit):
+        """The articles in order of their best piece's score."""
+        order = np.argsort(-scores)
         best = []
         for number in order:
             if self.articles[number] not in best:

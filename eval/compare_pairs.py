@@ -96,6 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", required=True)
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--before", help="the run to compare with, if not the config's starting point")
     parser.add_argument("--model", default=JUDGE_MODEL, choices=USD_PER_PAIR)
     parser.add_argument("--sheet", action="store_true", help="write the blind sheet and stop")
     parser.add_argument("--run", action="store_true", help="judge the missing pairs; without it nothing is spent")
@@ -105,7 +106,7 @@ def main():
     args = parser.parse_args()
 
     run_id = f"{args.config}_tune_{args.repeat}"
-    before, after = answers(f"{starting_point(args.config)}_tune_1"), answers(run_id)
+    before, after = answers(args.before or f"{starting_point(args.config)}_tune_1"), answers(run_id)
     tune = read_jsonl(EVAL / "sets" / "tune.jsonl")
     questions = [question for question in tune if question["answerable"] and question["id"] in after]
     sheet = RUNS / f"pairs_{run_id}.md"

@@ -1,0 +1,132 @@
+# E7, answer half: Gemini writes the answer from the articles our embedding search finds.
+# Compared with the adopted setup (Google's search with rephrasing off, and Google's answer model) on 80 tuning
+# questions: all 20 unanswerable ones, the 30 answerable ones where finding every needed article changed between the
+# two searches (22 gained, 8 lost), and 30 others picked at random (seed 7).
+#
+# Google's Grounded Generation API isn't available to this project (501 Method not found, Dec 20, 2026), so the writer
+# is gemini-3.5-flash on Vertex AI, the base model of Google's answer model. The search and the instructions both
+# change, so this compares two pipelines, not one setting.
+#
+# Pass mark, written on Dec 20, 2026, before running:
+#   1. Blind hand picks on 15 pairs chosen by compare_pairs.py: more wins than losses for this pipeline.
+#   2. Proper refusals of the 20 unanswerable questions, by the Flash refusal judge: at least 14 (rephrasing off: 15).
+#   3. Answerable questions whose answer opens by saying the articles fall short: at most 2 more than rephrasing off
+#      for the same 60 questions.
+# Reported, not part of the mark: cost per answer, and typical and slow response times, including embedding the question.
+#
+# Result (Dec 20, 2026): passed all three.
+#   1. Passed: E7 won 10 blind picks, the current setup 4, and 1 was the same (sign test p = 0.18 on the 14 decided).
+#      Where only one side's search found every needed article, the pick went with that side 13 of 13 times. The
+#      current setup's four wins were three questions where only its search found every needed article, and one where
+#      its answer also covered missing or greyed-out controls (sim-0020).
+#   2. Passed: 19 of 20 proper refusals, against 15. All four changes were gains (own-tune-01, 10, 16 and 19); the one
+#      still missed, own-tune-07, the current setup misses too.
+#   3. Passed: 6 of 60 answerable answers open with a gap, the same as rephrasing off.
+#   Every needed article was given to the writer for 46 of the 60, against 32 (the 60 lean towards changed searches).
+#   $0.024 per answer (4,894 input, 495 output and 1,398 thinking tokens), $1.95 for the 80. Typical answer 6.5 s and
+#   slow 10.7 s, against 3.9 s and 7.3 s; embedding the question takes 0.2 s.
+
+embeddings_from: hybrid          # the embedding model, size and pieces used for search
+articles: 8                      # Google's search gave the bot 8 articles on average
+long_article_words: 1200         # a longer article is given as its best-matching pieces instead
+long_article_pieces: 3
+writer: gemini-3.5-flash
+compare_with: rephrase-off_tune_1
+instructions: |
+  You are a customer support assistant for Wix. Answer the customer's question using only the numbered help articles
+  below.
+
+  - Give the steps the customer needs in order, with the exact menu and button names from the articles. Don't leave out
+    a step they need. Extra detail is fine when the articles support it.
+  - If the articles give general steps that apply to the customer's case, such as how to edit or move any element, use
+    them, even when the articles don't name the customer's exact feature.
+  - If the articles don't answer the question, say that the articles you have don't cover it, and suggest contacting
+    Wix Customer Care. Don't say Wix doesn't offer something unless an article says so.
+  - Never guess about the customer's own account, payments, orders or decisions Wix staff make. Say you can't see
+    them, and point to where they can check or who can help.
+  - If the question could mean two different things, answer the more likely one and briefly cover the other.
+  - After each sentence that uses an article, cite it by number in square brackets, like [2].
+  - Write in plain, friendly language, using Markdown for steps and headings.
+questions:
+  - own-tune-01
+  - own-tune-02
+  - own-tune-03
+  - own-tune-04
+  - own-tune-05
+  - own-tune-06
+  - own-tune-07
+  - own-tune-08
+  - own-tune-09
+  - own-tune-10
+  - own-tune-11
+  - own-tune-12
+  - own-tune-13
+  - own-tune-14
+  - own-tune-15
+  - own-tune-16
+  - own-tune-17
+  - own-tune-18
+  - own-tune-19
+  - own-tune-20
+  # search changed
+  - sim-0001
+  - sim-0004
+  - sim-0028
+  - sim-0040
+  - sim-0047
+  - sim-0049
+  - sim-0050
+  - sim-0056
+  - sim-0062
+  - sim-0077
+  - sim-0081
+  - sim-0087
+  - sim-0089
+  - sim-0104
+  - sim-0105
+  - sim-0112
+  - sim-0113
+  - sim-0115
+  - sim-0117
+  - sim-0135
+  - sim-0136
+  - sim-0140
+  - sim-0156
+  - sim-0168
+  - sim-0169
+  - sim-0179
+  - sim-0181
+  - sim-0185
+  - sim-0190
+  - sim-0193
+  # random
+  - sim-0012
+  - sim-0015
+  - sim-0017
+  - sim-0018
+  - sim-0020
+  - sim-0021
+  - sim-0025
+  - sim-0026
+  - sim-0027
+  - sim-0035
+  - sim-0043
+  - sim-0064
+  - sim-0066
+  - sim-0067
+  - sim-0071
+  - sim-0096
+  - sim-0109
+  - sim-0121
+  - sim-0127
+  - sim-0128
+  - sim-0131
+  - sim-0152
+  - sim-0161
+  - sim-0165
+  - sim-0170
+  - sim-0173
+  - sim-0175
+  - sim-0196
+  - sim-0197
+  - sim-0198
