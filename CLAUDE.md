@@ -21,6 +21,9 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python eval/own_search.py`: score our own search (E7) against Google's on the tuning set, for free; add `--run` to embed missing questions first
 - `uv run python eval/own_answer.py "<question>" --config best`: answer one question with our own pipeline (costs money); without a question it shows what's left of a config's tuning questions, or with `--set final` of the final set; `--run` answers them and `--judge` judges both sides' refusals (costs money)
 - `uv run python eval/final_sheet.py`: write the blind sheet for grading the final set by hand (Step 4.2); `--read` saves the grades and scores both setups
+- `uv run uvicorn app.server:app --reload`: run the chat demo at http://127.0.0.1:8000 (new questions cost money; the examples are free)
+- `DEMO_TELEMETRY=console OTEL_METRIC_EXPORT_INTERVAL=5000 uv run uvicorn app.server:app`: run the demo with its traces, metrics and logs printed, to check the telemetry locally
+- `uv run python app/build_replay.py`: rebuild the demo's example answers in `app/replay.json` from the final-set run, for free
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free. `--set final` is for baseline only, once (Step 4.2).
 
@@ -57,6 +60,25 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - On the final set, embedding search held up: every needed article for 169 of 206 against Google's 155 (p = 0.029). The writer opens about 21 answers to account and payment questions with "I cannot see your account…" before full steps, which `opens_with_gap` counts, so read the openings before calling them refusals. The refusal judge also fails clear refusals of harmful requests that don't say the articles fall short.
 - On 40 random final questions graded blind by the user, the two setups were level: 34 of 40 correct for Google's default and 33 for best, none incorrect (best better on 2, worse on 3). Only 7 of the 40 had a search difference, and an answer whose search missed a needed article was still correct 14 times out of 19, so WixQA's lists include articles an answer can often do without. The user agreed with 9 of 10 refusal verdicts; the one disagreement was the judge failing best on a competitor question.
 - The bot reads chunks, not whole articles, so check a failure against the text it was given. `docs/failures.md` has a case where the right article was found but not the part with the answer.
+
+## Demo
+
+- `app/server.py` serves `app/static/` and two endpoints, `/api/status` and `/api/ask`, with the frozen `best` pipeline. Every new answer costs about $0.03, real money.
+- Limits, all from environment variables: `DEMO_DAILY_USD` (default $1) and `DEMO_TOTAL_USD` (default $10) switch live answers to replay, and `DEMO_PER_VISITOR` (default 20) caps new questions per visitor per day. The spend is saved after each answer in `DEMO_SPEND_FILE`, a local file or a `gs://` object, because Cloud Run scales to zero and memory would reset. Visitor counts are in memory and only keep a hash of the address.
+- `DEMO_MODE` is the kill switch: `live`, `replay` (examples only) or `off`. After the credit expires on Feb 27, 2027, set `replay`.
+- The example questions in `app/replay.json` come from the final-set run and are served free in every mode but `off`. Don't log question text: visitors may type personal details.
+- The page renders answers with its own small Markdown code (`app/static/app.js`), escaping everything first; there are no outside scripts.
+
+## Observability
+
+- OpenTelemetry, for Grafana Cloud's LGTM stack (Loki, Grafana, Tempo, Mimir) through a Grafana Alloy collector. `app/telemetry.py` installs the SDK; `DEMO_TELEMETRY` is `otlp` (the default when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), `console` or `none`. Endpoint, headers, service name and environment use the standard `OTEL_*` variables.
+- The pipeline's spans and metrics are in `eval/observability.py`, written against the API only, so eval runs record nothing and are unchanged. Each answer is one trace: the request, then `embeddings gemini-embedding-2`, `search`, `context` and `generate_content gemini-3.5-flash`.
+- The Gemini spans and metrics follow the GenAI conventions, which are still marked Development and moved to github.com/open-telemetry/semantic-conventions-genai: `gen_ai.provider.name` is `gcp.vertex_ai`, output tokens include thinking, and the token metrics are `gen_ai.client.inference.usage.*`. Our own names start with `rag.`.
+- Each `/api/ask` writes one summary log line (`otel.event.name` `rag.ask`) with its outcome, cost, tokens, timings and article IDs, as JSON on stdout and over OTLP. The `X-Reference` response header is the trace ID, which finds both.
+- OpenTelemetry Python 1.46 moved the logs SDK to `opentelemetry.sdk.logs` (the `_logs` modules are deprecated) and the `logging` bridge to `opentelemetry-instrumentation-logging`. The bridge reads the event name from `otel.event.name`; `event.name` is deprecated.
+- The HTTP instrumentation is switched to the stable names (`OTEL_SEMCONV_STABILITY_OPT_IN=http`), and a view widens `http.server.request.duration`'s buckets, whose default stops at 10 s while answers take 5 to 14 s.
+- Never put question or answer text in telemetry. Don't run uvicorn with `--forwarded-allow-ips='*'`: it would put the visitor's address from `X-Forwarded-For` in `client.address`. `tests/test_telemetry.py` checks both.
+- `tests/conftest.py` sets the global providers to in-memory exporters before any app starts, because they can only be set once per process.
 
 ## WixQA
 

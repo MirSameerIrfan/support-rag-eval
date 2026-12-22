@@ -101,6 +101,16 @@ uv run python eval/own_search.py                   # score the search against Go
 uv run python eval/own_answer.py "How do I connect a domain I already own?" --config best
 ```
 
+**The chat demo**
+
+```sh
+uv run uvicorn app.server:app --reload             # http://127.0.0.1:8000
+```
+
+New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. Settings are listed in [`app/server.py`](app/server.py).
+
+It's instrumented with OpenTelemetry: each answer is one trace with a span per stage, the Gemini calls follow the GenAI conventions, and each request writes one summary log line whose trace ID is returned as `X-Reference`. Set `DEMO_TELEMETRY=console` to print it all, or point the standard `OTEL_EXPORTER_OTLP_*` variables at a collector. Question text is never recorded.
+
 **The final comparison and the scorecard**
 
 ```sh
@@ -116,6 +126,7 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 | --- | --- |
 | `ingest/` | Download, clean and index the articles |
 | `eval/` | Both bots, the harness, configs, test sets, hand grades and results |
+| `app/` | The chat demo: a small FastAPI server and one page |
 | `docs/` | The scorecard and the failure analysis |
 | `tests/` | Unit tests |
 | `data/` | Downloaded and built files (not in the repo) |
@@ -126,7 +137,7 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 - Add a safety check before answering. Both bots gave import steps for a list of 40,000 scraped email addresses.
 - Try a lower thinking level to make my pipeline faster and cheaper.
 - Ask a second person to grade 20 answers, to show how far two graders agree.
-- Build a public chat demo with a daily spending cap.
+- Put the chat demo online, with its spending caps.
 
 ## Data
 

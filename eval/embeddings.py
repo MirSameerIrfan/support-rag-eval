@@ -24,6 +24,7 @@ from google.api_core.exceptions import GoogleAPIError
 from google.genai import types
 from google.genai.errors import APIError
 from graders import PROJECT
+from observability import note_retry
 
 DATA = Path(__file__).parents[1] / "data"
 EMBEDDINGS = DATA / "embeddings"
@@ -107,8 +108,10 @@ def with_retries(call, attempts=5):
         try:
             return call()
         except (APIError, GoogleAPIError) as error:
-            if attempt == attempts - 1 or getattr(error, "code", 500) not in (429, 500, 503):
+            code = getattr(error, "code", 500)
+            if attempt == attempts - 1 or code not in (429, 500, 503):
                 raise
+            note_retry(error, code, attempt + 1, 2**attempt * 5)
             time.sleep(2**attempt * 5)
 
 

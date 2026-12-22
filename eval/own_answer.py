@@ -34,6 +34,7 @@ from embeddings import all_pieces, as_query, client, embed, read_config, saved, 
 from google.genai import types
 from graders import HTML, article_text, judge_refusal, source_articles
 from metrics import all_at, hit_at, sign_test
+from observability import embedding, generation, record_generation, record_search, stage
 from own_search import EmbeddingSearch
 from run_eval import RESULTS, read_jsonl
 
@@ -79,35 +80,47 @@ class Pipeline:
             self.rows[piece_id.split(":")[0]].append(row)
 
     def ask(self, question):
+        """One answer. Each stage is a span when the OpenTelemetry SDK is installed (observability.py)."""
         started = time.perf_counter()
         sc = self.search_config
-        vector = np.asarray(embed([as_query(question)], sc["embedding_model"], sc["dimensions"])[0])
+        writer = self.config["writer"]
+        with embedding(sc["embedding_model"]):
+            vector = np.asarray(embed([as_query(question)], sc["embedding_model"], sc["dimensions"])[0])
         embedded = time.perf_counter() - started
-        scores = self.search.matrix @ vector
-        article_ids = self.search.rank(scores, self.config["articles"])
-        sources = [
-            source_text(
-                (HTML / f"{i}.html").read_text(encoding="utf-8"),
-                [self.pieces[self.search.piece_ids[row]] for row in self.rows[i]],
-                [float(scores[row]) for row in self.rows[i]],
-                self.config,
+        with stage("search") as span:
+            scores = self.search.matrix @ vector
+            article_ids = self.search.rank(scores, self.config["articles"])
+            top_score = float(scores.max())
+            record_search(span, article_ids, top_score)
+        with stage("context") as span:
+            sources = [
+                source_text(
+                    (HTML / f"{i}.html").read_text(encoding="utf-8"),
+                    [self.pieces[self.search.piece_ids[row]] for row in self.rows[i]],
+                    [float(scores[row]) for row in self.rows[i]],
+                    self.config,
+                )
+                for i in article_ids
+            ]
+            span.set_attribute("rag.context_words", sum(len(source.split()) for source in sources))
+        writing = time.perf_counter()
+        with generation(writer) as span:
+            response = with_retries(
+                lambda: client().models.generate_content(
+                    model=writer,
+                    contents=prompt(question, sources),
+                    config=types.GenerateContentConfig(system_instruction=self.config["instructions"]),
+                )
             )
-            for i in article_ids
-        ]
-        response = with_retries(
-            lambda: client().models.generate_content(
-                model=self.config["writer"],
-                contents=prompt(question, sources),
-                config=types.GenerateContentConfig(system_instruction=self.config["instructions"]),
-            )
-        )
-        usage = response.usage_metadata
-        tokens = {
-            "input": usage.prompt_token_count,
-            "output": usage.candidates_token_count or 0,
-            "thinking": usage.thoughts_token_count or 0,
-        }
-        price_in, price_out = PRICES[self.config["writer"]]
+            usage = response.usage_metadata
+            tokens = {
+                "input": usage.prompt_token_count,
+                "output": usage.candidates_token_count or 0,
+                "thinking": usage.thoughts_token_count or 0,
+            }
+            price_in, price_out = PRICES[writer]
+            usd = (tokens["input"] * price_in + (tokens["output"] + tokens["thinking"]) * price_out) / 1e6
+            record_generation(span, response, writer, tokens, usd)
         text = response.text or ""
         record = {
             "answer": text,
@@ -123,8 +136,10 @@ class Pipeline:
         return {
             "seconds": round(time.perf_counter() - started, 2),
             "seconds_embedding": round(embedded, 2),
+            "seconds_writing": round(time.perf_counter() - writing, 2),
+            "top_score": round(top_score, 4),
             "tokens": tokens,
-            "usd": (tokens["input"] * price_in + (tokens["output"] + tokens["thinking"]) * price_out) / 1e6,
+            "usd": usd,
             "record": record,
         }
 
