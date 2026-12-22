@@ -1,12 +1,17 @@
-"""E7, answer half: our embedding search finds the articles, and Gemini writes the answer from them.
+"""Our own pipeline (E7): our embedding search finds the articles, and Gemini writes the answer from them.
 
-    uv run python eval/own_answer.py                    # show how many questions are left and what they would cost
+    uv run python eval/own_answer.py                    # show how many of the config's tuning questions are left
     uv run python eval/own_answer.py --run 5            # answer 5 of them, to measure the cost (costs money)
     uv run python eval/own_answer.py --run              # answer the rest
-    uv run python eval/own_answer.py --judge            # judge the refusals and score the pass marks (costs a little)
-    uv run python eval/own_answer.py "my question"      # answer one question
+    uv run python eval/own_answer.py --judge            # judge the refusals and compare (costs a little)
+    uv run python eval/own_answer.py "my question" --config best    # answer one question
+    uv run python eval/own_answer.py --config best --set final      # the final test set (Step 4.2)
 
-Each answer is logged to eval/runs/<config>_tune_1.jsonl with a record in the same format as answer.py's, so
+On the tuning set a config answers its own list of questions and is compared with its compare_with run. On the final
+set it answers all 250 once and is compared with baseline_final_1, which run_eval.py makes. --judge judges the
+refusals on both sides that haven't been judged yet.
+
+Each answer is logged to eval/runs/<config>_<set>_1.jsonl with a record in the same format as answer.py's, so
 compare_runs.py and compare_pairs.py can read it. A stopped run carries on where it left off.
 """
 
@@ -14,6 +19,7 @@ import argparse
 import json
 import re
 import statistics
+import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -23,16 +29,20 @@ from functools import partial
 import numpy as np
 from answer import EVAL, RUNS, unique
 from compare_graders import GOOD, log_in_parallel
-from compare_runs import MANY, answers, judged, opens_with_gap
+from compare_runs import MANY, answers, changes, judged, opens_with_gap
 from embeddings import all_pieces, as_query, client, embed, read_config, saved, store, with_retries
 from google.genai import types
 from graders import HTML, article_text, judge_refusal, source_articles
-from metrics import all_at
+from metrics import all_at, hit_at, sign_test
 from own_search import EmbeddingSearch
 from run_eval import RESULTS, read_jsonl
 
 # USD per million tokens, input and output. Thinking is billed as output.
 PRICES = {"gemini-3.5-flash": (1.50, 9.00)}
+# For estimates: $0.0244 an answer on 80 tuning questions, rounded up.
+USD_PER_ANSWER = 0.025
+# What best is compared with on the final set: Google's default setup, run once by run_eval.py.
+FINAL_BASELINE = "baseline_final_1"
 AT_ONCE = 4
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 
@@ -142,43 +152,73 @@ def percentile(values, share):
     return round(statistics.quantiles(values, n=100)[share - 1], 2) if len(values) > 1 else None
 
 
-def summarise(config, questions, run_id):
-    ours, theirs = answers(run_id), answers(config["compare_with"])
-    asked = [q for q in questions if q["id"] in ours]
+def summarise(questions, run_id, compare_with):
+    """Our run against the one it's compared with, over the questions both have answered."""
+    ours, theirs = answers(run_id), answers(compare_with)
+    asked = [q for q in questions if q["id"] in ours and q["id"] in theirs]
     answerable = [q for q in asked if q["answerable"]]
     unanswerable = [q for q in asked if not q["answerable"]]
-    our_verdicts, their_verdicts = judged(run_id), judged(config["compare_with"])
-    calls = {call["question_id"]: call for call in read_jsonl(RUNS / f"{run_id}.jsonl")}
-    their_calls = {call["question_id"]: call for call in read_jsonl(RUNS / f"{config['compare_with']}.jsonl")}
+    records = {"ours": ours, compare_with: theirs}
+    verdicts = {"ours": judged(run_id), compare_with: judged(compare_with)}
+    calls = {
+        side: {call["question_id"]: call for call in read_jsonl(RUNS / f"{run}.jsonl")}
+        for side, run in (("ours", run_id), (compare_with, compare_with))
+    }
 
-    def refusals(verdicts):
-        return sum(verdicts[q["id"]]["verdict"] in GOOD for q in unanswerable if q["id"] in verdicts)
+    def both(count):
+        return {side: count(side) for side in records}
 
-    def found(records, depth):
-        return sum(all_at(depth, records[q["id"]]["retrieved_ids"], q["article_ids"]) for q in answerable)
+    def refused(side, q):
+        return verdicts[side].get(q["id"], {}).get("verdict") in GOOD
 
-    seconds = [calls[q["id"]]["seconds"] for q in asked]
-    their_seconds = [their_calls[q["id"]]["seconds"] for q in asked]
-    usd = [calls[q["id"]]["usd"] for q in asked]
+    def given(side, q):
+        return records[side][q["id"]]["retrieved_ids"]
+
+    def cites(side, q):
+        return set(records[side][q["id"]]["cited_ids"])
+
+    found = changes(
+        *({q["id"]: all_at(MANY, given(side, q), q["article_ids"]) for q in answerable} for side in (compare_with, "ours"))
+    )
+    seconds = {side: [calls[side][q["id"]]["seconds"] for q in asked] for side in records}
     return {
         "questions": len(asked),
-        "proper refusals (judge)": {"ours": refusals(our_verdicts), "rephrasing off": refusals(their_verdicts),
-                                    "judged": sum(q["id"] in our_verdicts for q in unanswerable)},
-        "answerable answers opening with a gap": {
-            "ours": sum(opens_with_gap(ours[q["id"]]["answer"]) for q in answerable),
-            "rephrasing off": sum(opens_with_gap(theirs[q["id"]]["answer"]) for q in answerable),
-            "questions": len(answerable),
+        "proper refusals (judge)": both(lambda side: sum(refused(side, q) for q in unanswerable))
+        | {"questions": len(unanswerable)},
+        "refusals judged": both(lambda side: sum(q["id"] in verdicts[side] for q in unanswerable)),
+        "proper refusals by category": {
+            category: both(lambda side, c=category: sum(refused(side, q) for q in unanswerable if q["category"] == c))
+            | {"questions": sum(q["category"] == category for q in unanswerable)}
+            for category in sorted({q["category"] for q in unanswerable})
         },
+        "answerable answers opening with a gap": both(
+            lambda side: sum(opens_with_gap(records[side][q["id"]]["answer"]) for q in answerable)
+        )
+        | {"questions": len(answerable)},
         "every needed article given to the writer": {
-            "ours": found(ours, MANY), "rephrasing off": found(theirs, MANY), "questions": len(answerable),
+            "ours": found["after"],
+            compare_with: found["before"],
+            "questions": len(answerable),
+            "gained": len(found["gained"]),
+            "lost": len(found["lost"]),
+            "sign test p": round(sign_test(len(found["gained"]), len(found["lost"])), 3),
         },
-        "answers citing nothing": sum(not ours[q["id"]]["cited_ids"] for q in answerable),
-        "usd per answer": round(statistics.mean(usd), 5),
-        "tokens per answer": {key: round(statistics.mean(calls[q["id"]]["tokens"][key] for q in asked))
-                              for key in ("input", "output", "thinking")},
-        "seconds p50, p95": {"ours": [percentile(seconds, 50), percentile(seconds, 95)],
-                             "rephrasing off": [percentile(their_seconds, 50), percentile(their_seconds, 95)]},
-        "seconds embedding the question, p50": percentile([calls[q["id"]]["seconds_embedding"] for q in asked], 50),
+        "any needed article given to the writer": both(
+            lambda side: sum(hit_at(MANY, given(side, q), q["article_ids"]) for q in answerable)
+        ),
+        "answers citing an expected article": both(
+            lambda side: sum(bool(cites(side, q) & set(q["article_ids"])) for q in answerable)
+        ),
+        "answers citing nothing": both(lambda side: sum(not cites(side, q) for q in answerable)),
+        "usd per answer": round(statistics.mean(calls["ours"][q["id"]]["usd"] for q in asked), 5),
+        "tokens per answer": {
+            key: round(statistics.mean(calls["ours"][q["id"]]["tokens"][key] for q in asked))
+            for key in ("input", "output", "thinking")
+        },
+        "seconds p50, p95": {side: [percentile(seconds[side], 50), percentile(seconds[side], 95)] for side in records},
+        "seconds embedding the question, p50": percentile(
+            [calls["ours"][q["id"]]["seconds_embedding"] for q in asked], 50
+        ),
     }
 
 
@@ -188,6 +228,8 @@ def main():
     parser.add_argument("--config", default="embedding-answer")
     parser.add_argument("--run", nargs="?", const=0, type=int, metavar="QUESTIONS",
                         help="answer the missing questions (costs money); give a number to answer only that many")
+    parser.add_argument("--set", default="tune", choices=["tune", "final"],
+                        help="tune: the config's own questions; final: the whole final test set, once (Step 4.2)")
     parser.add_argument("--judge", action="store_true", help="judge the refusals not judged yet (costs a little)")
     args = parser.parse_args()
     config = read_config(args.config)
@@ -201,30 +243,44 @@ def main():
         print(f"\n{result['seconds']} s, ${result['usd']:.4f}, tokens {result['tokens']}")
         return
 
-    run_id = f"{args.config}_tune_1"
-    tune = {q["id"]: q for q in read_jsonl(EVAL / "sets" / "tune.jsonl")}
-    questions = [tune[i] for i in config["questions"]]
+    run_id = f"{args.config}_{args.set}_1"
+    questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")
+    if args.set == "tune":
+        if "questions" not in config:
+            sys.exit(f"{args.config} lists no tuning questions: ask it one question, or use --set final")
+        by_id = {q["id"]: q for q in questions}
+        questions = [by_id[i] for i in config["questions"]]
+    compare_with = config["compare_with"] if args.set == "tune" else FINAL_BASELINE
     done = answers(run_id)
     missing = [q for q in questions if q["id"] not in done]
-    print(f"{len(done)} of {len(questions)} answered, {len(missing)} left")
+    print(f"{run_id}: {len(questions) - len(missing)} of {len(questions)} answered, {len(missing)} left")
+    if missing and args.run is None:
+        print(f"about ${len(missing) * USD_PER_ANSWER:.2f} to answer them; add --run to start")
     if missing and args.run is not None:
         answer_missing(pipeline, missing[: args.run or None], run_id, args.config)
 
     if args.judge:
-        verdicts, records = judged(run_id), answers(run_id)
-        jobs = {
-            q["id"]: partial(judge_refusal, q, source_articles(q, records[q["id"]]["cited_ids"]),
-                             records[q["id"]]["answer"])
-            for q in questions
-            if not q["answerable"] and q["id"] in records and q["id"] not in verdicts
-        }
-        if jobs:
-            log_in_parallel(jobs, RUNS / f"judged_{run_id}.jsonl")
+        for judged_run in (run_id, compare_with):
+            verdicts, records = judged(judged_run), answers(judged_run)
+            jobs = {
+                q["id"]: partial(
+                    judge_refusal, q, source_articles(q, records[q["id"]]["cited_ids"]), records[q["id"]]["answer"]
+                )
+                for q in questions
+                if not q["answerable"] and q["id"] in records and q["id"] not in verdicts
+            }
+            if jobs:
+                print(f"judging {len(jobs)} refusals in {judged_run}")
+                log_in_parallel(jobs, RUNS / f"judged_{judged_run}.jsonl")
 
-    if answers(run_id):
-        result = summarise(config, questions, run_id)
-        (RESULTS / f"{run_id}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps(result, indent=2))
+    if not answers(run_id):
+        return
+    if not answers(compare_with):
+        print(f"{compare_with} hasn't run yet, so there's nothing to compare with")
+        return
+    result = summarise(questions, run_id, compare_with)
+    (RESULTS / f"{run_id}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

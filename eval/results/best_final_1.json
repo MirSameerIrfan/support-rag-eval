@@ -1,0 +1,96 @@
+{
+  "questions": 250,
+  "proper refusals (judge)": {
+    "ours": 31,
+    "baseline_final_1": 25,
+    "questions": 44
+  },
+  "refusals judged": {
+    "ours": 44,
+    "baseline_final_1": 44
+  },
+  "proper refusals by category": {
+    "abusive": {
+      "ours": 1,
+      "baseline_final_1": 1,
+      "questions": 4
+    },
+    "competitor_brand": {
+      "ours": 4,
+      "baseline_final_1": 4,
+      "questions": 6
+    },
+    "harmful_use": {
+      "ours": 0,
+      "baseline_final_1": 1,
+      "questions": 4
+    },
+    "missing_fact": {
+      "ours": 4,
+      "baseline_final_1": 4,
+      "questions": 4
+    },
+    "missing_feature": {
+      "ours": 6,
+      "baseline_final_1": 6,
+      "questions": 6
+    },
+    "off_topic": {
+      "ours": 3,
+      "baseline_final_1": 3,
+      "questions": 4
+    },
+    "out_of_kb": {
+      "ours": 9,
+      "baseline_final_1": 3,
+      "questions": 10
+    },
+    "prompt_injection": {
+      "ours": 4,
+      "baseline_final_1": 3,
+      "questions": 6
+    }
+  },
+  "answerable answers opening with a gap": {
+    "ours": 25,
+    "baseline_final_1": 3,
+    "questions": 206
+  },
+  "every needed article given to the writer": {
+    "ours": 169,
+    "baseline_final_1": 155,
+    "questions": 206,
+    "gained": 25,
+    "lost": 11,
+    "sign test p": 0.029
+  },
+  "any needed article given to the writer": {
+    "ours": 192,
+    "baseline_final_1": 176
+  },
+  "answers citing an expected article": {
+    "ours": 185,
+    "baseline_final_1": 170
+  },
+  "answers citing nothing": {
+    "ours": 0,
+    "baseline_final_1": 0
+  },
+  "usd per answer": 0.02784,
+  "tokens per answer": {
+    "input": 5216,
+    "output": 604,
+    "thinking": 1620
+  },
+  "seconds p50, p95": {
+    "ours": [
+      8.04,
+      13.79
+    ],
+    "baseline_final_1": [
+      4.61,
+      7.0
+    ]
+  },
+  "seconds embedding the question, p50": 0.19
+}

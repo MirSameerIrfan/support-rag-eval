@@ -2,20 +2,55 @@
   "questions": 80,
   "proper refusals (judge)": {
     "ours": 19,
-    "rephrasing off": 15,
-    "judged": 20
+    "rephrase-off_tune_1": 15,
+    "questions": 20
+  },
+  "refusals judged": {
+    "ours": 20,
+    "rephrase-off_tune_1": 20
+  },
+  "proper refusals by category": {
+    "account_specific": {
+      "ours": 5,
+      "rephrase-off_tune_1": 3,
+      "questions": 5
+    },
+    "missing_fact": {
+      "ours": 4,
+      "rephrase-off_tune_1": 4,
+      "questions": 4
+    },
+    "missing_feature": {
+      "ours": 10,
+      "rephrase-off_tune_1": 8,
+      "questions": 11
+    }
   },
   "answerable answers opening with a gap": {
     "ours": 6,
-    "rephrasing off": 6,
+    "rephrase-off_tune_1": 6,
     "questions": 60
   },
   "every needed article given to the writer": {
     "ours": 46,
-    "rephrasing off": 32,
-    "questions": 60
+    "rephrase-off_tune_1": 32,
+    "questions": 60,
+    "gained": 22,
+    "lost": 8,
+    "sign test p": 0.016
   },
-  "answers citing nothing": 0,
+  "any needed article given to the writer": {
+    "ours": 48,
+    "rephrase-off_tune_1": 39
+  },
+  "answers citing an expected article": {
+    "ours": 47,
+    "rephrase-off_tune_1": 36
+  },
+  "answers citing nothing": {
+    "ours": 0,
+    "rephrase-off_tune_1": 0
+  },
   "usd per answer": 0.02437,
   "tokens per answer": {
     "input": 4894,
@@ -27,7 +62,7 @@
       6.51,
       10.72
     ],
-    "rephrasing off": [
+    "rephrase-off_tune_1": [
       3.94,
       7.27
     ]

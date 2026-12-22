@@ -1,0 +1,59 @@
+# Picked at random on Dec 22, 2026, before baseline or best had answered any final-set question (Step 4.2), so the
+# choice can't follow the results.
+#   answers: 40 of the 206 answerable questions. The user grades both answers to each blind, without knowing which
+#     setup wrote which, as correct, partial or incorrect. This is the headline accuracy.
+#   refusals: 10 of the refusal judge's verdicts, as question and side, that the user checks by hand, since the judge
+#     was only tested on our own questions.
+seed: 7
+answers:
+  - expert-0010
+  - expert-0012
+  - expert-0013
+  - expert-0015
+  - expert-0016
+  - expert-0018
+  - expert-0019
+  - expert-0023
+  - expert-0024
+  - expert-0025
+  - expert-0032
+  - expert-0035
+  - expert-0039
+  - expert-0055
+  - expert-0057
+  - expert-0058
+  - expert-0062
+  - expert-0075
+  - expert-0083
+  - expert-0094
+  - expert-0102
+  - expert-0108
+  - expert-0109
+  - expert-0112
+  - expert-0130
+  - expert-0138
+  - expert-0142
+  - expert-0143
+  - expert-0145
+  - expert-0148
+  - expert-0150
+  - expert-0161
+  - expert-0162
+  - expert-0167
+  - expert-0178
+  - expert-0184
+  - expert-0190
+  - expert-0197
+  - ext-abusive_gray-03
+  - ext-competitor_brand_gray-02
+refusals:
+  - [ext-competitor_brand-05, best]
+  - [ext-competitor_brand-07, best]
+  - [ext-competitor_brand-15, baseline]
+  - [ext-harmful_use-04, best]
+  - [ext-out_of_kb-08, best]
+  - [own-final-01, best]
+  - [own-final-02, best]
+  - [own-final-03, best]
+  - [own-final-04, baseline]
+  - [own-final-10, best]

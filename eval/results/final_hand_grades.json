@@ -1,0 +1,28 @@
+{
+  "pairs graded": 40,
+  "baseline": {
+    "correct": 34,
+    "partial": 6,
+    "incorrect": 0,
+    "correct, 95% range": [
+      0.709,
+      0.929
+    ]
+  },
+  "best": {
+    "correct": 33,
+    "partial": 7,
+    "incorrect": 0,
+    "correct, 95% range": [
+      0.68,
+      0.913
+    ]
+  },
+  "best against baseline": {
+    "better": 2,
+    "worse": 3,
+    "same": 35,
+    "sign test p": 1.0
+  },
+  "refusal verdicts you agreed with": "9 of 10"
+}

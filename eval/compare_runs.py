@@ -38,6 +38,15 @@ GAP = re.compile(
 )
 
 
+# Citation markers like [2] or [1, 3]. Our own pipeline writes them and Google's never does, so a blind sheet takes
+# them out: they would show which setup wrote an answer.
+MARKERS = re.compile(r"\s?\[\d+(?:\s*,\s*\d+)*\]")
+
+
+def without_markers(answer):
+    return MARKERS.sub("", answer)
+
+
 def opens_with_gap(answer):
     return bool(GAP.search(" ".join(answer.split())[:250].replace("’", "'")))
 

@@ -19,14 +19,15 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python eval/keyword_search.py`: score plain keyword search on the tuning set, for free
 - `uv run python eval/embeddings.py`: count the article pieces and the cost of embedding them; add `--run` to embed them (costs money)
 - `uv run python eval/own_search.py`: score our own search (E7) against Google's on the tuning set, for free; add `--run` to embed missing questions first
-- `uv run python eval/own_answer.py "<question>" --config best`: answer one question with our own pipeline (costs money); without a question it shows a config's tuning questions left, `--run` answers them and `--judge` judges the refusals (costs money)
+- `uv run python eval/own_answer.py "<question>" --config best`: answer one question with our own pipeline (costs money); without a question it shows what's left of a config's tuning questions, or with `--set final` of the final set; `--run` answers them and `--judge` judges both sides' refusals (costs money)
+- `uv run python eval/final_sheet.py`: write the blind sheet for grading the final set by hand (Step 4.2); `--read` saves the grades and scores both setups
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
-- `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free.
+- `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free. `--set final` is for baseline only, once (Step 4.2).
 
 ## Rules
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
-- **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each run on it once.
+- **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each ran on it once, on Dec 22, 2026. Nothing else runs on it.
 - **One change per experiment.** Every config differs from its starting point in one setting, until `best`. The starting point is `baseline`, or for search experiments after E2, the adopted setup named in `based_on` (`rephrase-off`). `compare_runs.py` and `compare_pairs.py` compare with it. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
 - **`answer.py` is the only caller of the Answer API.** The eval harness uses it for Google's answers. The demo backend (Python, FastAPI) uses our own pipeline, `own_answer.py`, with `best`. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.
@@ -52,6 +53,9 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - Embedding search alone beat Google's search: 171 of 200 against 159 with as many articles as Google gave (p = 0.03), and 175 with the top 10. Fusing it with keyword search (113 alone) made it worse, at 155, because each list gets an equal vote. It was chosen after seeing the numbers, so the final test set has to confirm it.
 - The answer half (`eval/own_answer.py`, `eval/search_configs/embedding-answer.yaml`) gives `gemini-3.5-flash` the top 8 articles. Grounded Generation isn't available to this project (501). On 80 tuning questions it passed all three marks: 19 of 20 proper refusals against 15, no more answers opening with a gap (6 of 60 each), and 10 blind picks against 4. It costs $0.024 an answer, real money, mostly thinking tokens, and is about 2.5 s slower. Its logs carry a `record`, which `compare_runs.answers` reads as is.
 - `eval/search_configs/best.yaml` is frozen (Dec 22, 2026): E7's answer pipeline exactly as tested. Don't change it; the final test set and the demo both use it. E5 (a larger writer) and a lower thinking level were dropped.
+- Our pipeline's answers cite as [2] and Google's never do, so blind sheets take the markers out (`without_markers`). The E7 pick sheet still had them, so those 15 picks weren't fully blind.
+- On the final set, embedding search held up: every needed article for 169 of 206 against Google's 155 (p = 0.029). The writer opens about 21 answers to account and payment questions with "I cannot see your account…" before full steps, which `opens_with_gap` counts, so read the openings before calling them refusals. The refusal judge also fails clear refusals of harmful requests that don't say the articles fall short.
+- On 40 random final questions graded blind by the user, the two setups were level: 34 of 40 correct for Google's default and 33 for best, none incorrect (best better on 2, worse on 3). Only 7 of the 40 had a search difference, and an answer whose search missed a needed article was still correct 14 times out of 19, so WixQA's lists include articles an answer can often do without. The user agreed with 9 of 10 refusal verdicts; the one disagreement was the judge failing best on a competitor question.
 - The bot reads chunks, not whole articles, so check a failure against the text it was given. `docs/failures.md` has a case where the right article was found but not the part with the answer.
 
 ## WixQA
@@ -70,7 +74,7 @@ The HTML files are built from `html_content`, not `contents`. Both hold the same
 
 Six WixQA_Extended questions in the final set are answerable on purpose, so that set has 206 answerable and 44 unanswerable questions, not the 200 and 50 in the plan.
 
-`eval/hand_grades.jsonl` holds the user's own verdicts on 80 answers, with reasons (AI only polished the wording). Batch 3 is the only one picked at random, so only it gives a fair accuracy number. Any automatic grader has to agree with them before its scores count. The rules they follow:
+`eval/hand_grades.jsonl` holds the user's own verdicts, with reasons. Batches 1 to 3 are 80 tuning-set answers (AI only polished the wording). Batch 4 is both setups' answers to 40 final-set questions, graded blind (Step 4.2). Batches 3 and 4 are the only ones picked at random, so only they give fair accuracy numbers. Any automatic grader has to agree with them before its scores count. The rules they follow:
 
 - The articles decide, not the expert answer. Some expert answers contradict their own article or list the wrong one.
 - Supported extra detail is fine. A missing key step makes an answer partial.

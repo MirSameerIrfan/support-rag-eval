@@ -18,7 +18,7 @@ from functools import partial
 
 from answer import EVAL, RUNS, starting_point
 from compare_graders import log_in_parallel
-from compare_runs import MANY, answers, opens_with_gap
+from compare_runs import MANY, answers, opens_with_gap, without_markers
 from graders import JUDGE_MODEL, judge_pair, source_articles
 from metrics import all_at
 from run_eval import read_jsonl
@@ -63,7 +63,7 @@ def write_sheet(path, questions, before, after, seed=1):
     for number, question in enumerate(questions, 1):
         sides = rng.sample(["before", "after"], 2)
         key[question["id"]] = dict(zip("AB", sides, strict=True))
-        shown = [{"before": before, "after": after}[side][question["id"]]["answer"] for side in sides]
+        shown = [without_markers({"before": before, "after": after}[side][question["id"]]["answer"]) for side in sides]
         parts.append(
             f"## {number}. {question['question']}\n\n`{question['id']}`\n\n### Answer A\n\n{indent(shown[0])}\n\n"
             f"### Answer B\n\n{indent(shown[1])}\n\n**Better answer (A, B or same):** \n\n**Why (optional):** \n\n---\n"

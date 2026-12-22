@@ -4,7 +4,8 @@
     uv run python eval/run_eval.py --config baseline --set tune --run    # ask the questions (costs money)
 
 Answers already in the log are never asked again, so a stopped run carries on where it left off, and a finished one
-can be rescored for free. The final test set is left out on purpose until Step 4.2.
+can be rescored for free. Only baseline runs on the final test set, once (Step 4.2): best is our own pipeline
+and runs through own_answer.py.
 """
 
 import argparse
@@ -78,7 +79,7 @@ def write_results(run_id, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default="baseline")
-    parser.add_argument("--set", default="tune", choices=["tune"])
+    parser.add_argument("--set", default="tune", choices=["tune", "final"])
     parser.add_argument("--repeat", type=int, default=1, help="experiments run 3 times, because answers vary a little")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--unanswerable", action="store_true", help="only the questions the articles can't answer")
@@ -86,6 +87,8 @@ def main():
     parser.add_argument("--run", action="store_true", help="ask the missing questions; without it nothing is spent")
     args = parser.parse_args()
 
+    if args.set == "final" and (args.config != "baseline" or args.repeat != 1):
+        sys.exit("Only baseline runs on the final set here, and once. Best runs through own_answer.py.")
     config = load_config(args.config)
     questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")
     if args.unanswerable:
