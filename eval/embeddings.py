@@ -123,10 +123,15 @@ def count_tokens(texts, model):
     )
 
 
-def embed(texts, model, dimensions):
+def http_options(timeout_seconds):
+    """How long to wait for one Gemini call. None leaves the client's own settings alone."""
+    return types.HttpOptions(timeout=timeout_seconds * 1000) if timeout_seconds else None
+
+
+def embed(texts, model, dimensions, timeout_seconds=None):
     """One vector per text. Each text goes in its own Content: a plain list of strings gets one combined vector."""
     contents = [types.Content(parts=[types.Part(text=text)]) for text in texts]
-    config = types.EmbedContentConfig(output_dimensionality=dimensions)
+    config = types.EmbedContentConfig(output_dimensionality=dimensions, http_options=http_options(timeout_seconds))
     response = with_retries(lambda: client().models.embed_content(model=model, contents=contents, config=config))
     if len(response.embeddings) != len(texts):
         raise RuntimeError(f"asked for {len(texts)} embeddings and got {len(response.embeddings)}")

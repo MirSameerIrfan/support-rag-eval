@@ -2,9 +2,9 @@
 
 **Alert:** `Demo spend over 80% of daily cap` (Grafana, folder `support-rag-demo`, severity warning)
 
-**What it means:** new answers today (UTC) have cost more than 80% of `DEMO_DAILY_USD` ($1 by default). Nothing is broken. At 100% the demo stops making new answers until midnight UTC and serves only the saved examples, which are free.
+**What it means:** new answers today (UTC) have cost more than 80% of `DEMO_DAILY_USD` ($1 by default). Nothing is broken. The demo never passes the cap: it holds the most an answer can cost (about $0.10) before starting it, so it stops making new answers at about 90%, when there's no room for one more. Until midnight UTC it then serves only the saved examples, which are free.
 
-**Impact now:** none. At 100%, visitors who type their own question get the examples instead.
+**Impact now:** none. Once new answers stop, visitors who type their own question get the examples instead.
 
 ## Check (5 minutes)
 
@@ -13,6 +13,7 @@ Open the dashboard (`observability/dashboards/support-rag-demo.json`) on the las
 1. **Questions per minute:** is live traffic higher than usual, or a single burst?
 2. **Recent questions:** `rate_limited` lines mean one visitor reached the limit of 20 new questions a day. The server keeps only a hash of the address, so it can't say who.
 3. **Cost per answer** and **Tokens per answer:** if cost per answer jumped rather than traffic, open one of the slowest traces and compare its thinking tokens with the usual 1,000 to 2,000.
+4. **The server's log:** `rag.spend_unreadable` or `rag.spend_unsaved` means the spend file is the problem, not the traffic. No new answers start until it can be read and saved again. An answer whose cost couldn't be saved stays counted at the most it could cost.
 
 ## Decide
 
@@ -20,7 +21,7 @@ Open the dashboard (`observability/dashboards/support-rag-demo.json`) on the las
 - **Abuse** (a burst, or many `rate_limited` lines): switch to examples only until tomorrow by setting `DEMO_MODE=replay`. On Cloud Run that's `gcloud run services update <service> --update-env-vars DEMO_MODE=replay --region <region> --project support-rag-eval`.
 - **Each answer costs more:** something changed in the prompt, the articles or the model's thinking. Compare a recent trace with an older one before changing anything.
 
-Raise `DEMO_DAILY_USD` only on purpose. `DEMO_TOTAL_USD` ($10 by default) caps all spending and doesn't reset.
+Raise `DEMO_DAILY_USD` only on purpose. Below about $0.50, new answers can stop before this alert fires. `DEMO_TOTAL_USD` ($10 by default) caps all spending and doesn't reset.
 
 ## Tested
 

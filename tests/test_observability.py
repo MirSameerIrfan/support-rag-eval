@@ -32,10 +32,11 @@ def pipeline(tmp_path, monkeypatch):
     for i, title in (("a1", "Editing Your Site"), ("a2", "Connecting a Domain")):
         (tmp_path / f"{i}.html").write_text(f"<h1>{title}</h1><p>Some steps.</p>", encoding="utf-8")
     monkeypatch.setattr(own_answer, "HTML", tmp_path)
-    monkeypatch.setattr(own_answer, "embed", lambda texts, model, dimensions: [[1.0, 0.0]])
+    monkeypatch.setattr(own_answer, "embed", lambda texts, model, dimensions, timeout_seconds: [[1.0, 0.0]])
     calls = SimpleNamespace(generate_content=lambda **_: response())
     monkeypatch.setattr(own_answer, "client", lambda: SimpleNamespace(models=calls))
     p = object.__new__(own_answer.Pipeline)
+    p.max_output_tokens = p.timeout_seconds = None
     p.config = {"writer": WRITER, "articles": 2, "instructions": "Answer from the articles.",
                 "long_article_words": 1200, "long_article_pieces": 3}
     p.search_config = {"embedding_model": "gemini-embedding-2", "dimensions": 2}
@@ -70,6 +71,16 @@ def test_an_answer_is_a_span_per_stage_under_the_request(pipeline, captured):
     assert spans["search"].attributes["rag.article_ids"] == ("a1", "a2")
     assert spans["embeddings gemini-embedding-2"].attributes["gen_ai.operation.name"] == "embeddings"
     assert not [v for span in spans.values() for v in span.attributes.values() if "jane@example.com" in str(v)]
+
+
+def test_the_demos_limits_reach_gemini_and_an_eval_run_sends_none(pipeline):
+    sent = []
+    pipeline.calls.generate_content = lambda **call: sent.append(call["config"]) or response()
+    pipeline.ask(QUESTION)
+    pipeline.max_output_tokens, pipeline.timeout_seconds = 8192, 60
+    pipeline.ask(QUESTION)
+    assert (sent[0].max_output_tokens, sent[0].http_options) == (None, None)
+    assert (sent[1].max_output_tokens, sent[1].http_options.timeout) == (8192, 60_000)
 
 
 def test_tokens_cost_and_time_are_counted(pipeline, captured):

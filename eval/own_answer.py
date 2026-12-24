@@ -30,7 +30,18 @@ import numpy as np
 from answer import EVAL, RUNS, unique
 from compare_graders import GOOD, log_in_parallel
 from compare_runs import MANY, answers, changes, judged, opens_with_gap
-from embeddings import all_pieces, as_query, client, embed, read_config, saved, store, with_retries
+from embeddings import (
+    TOKENS_PER_WORD,
+    all_pieces,
+    as_query,
+    client,
+    embed,
+    http_options,
+    read_config,
+    saved,
+    store,
+    with_retries,
+)
 from google.genai import types
 from graders import HTML, article_text, judge_refusal, source_articles
 from metrics import all_at, hit_at, sign_test
@@ -68,9 +79,25 @@ def prompt(question, sources):
     return f"## Help articles\n\n{articles}\n\n## Customer's question\n\n{question}"
 
 
+def most_usd(config, max_output_tokens):
+    """The most one answer can cost: every article at its longest, and every output token allowed.
+
+    The largest prompt in 330 logged answers was 9,122 tokens, against 15,360 here, which leaves plenty of room for the
+    instructions and the question.
+    """
+    price_in, price_out = PRICES[config["writer"]]
+    input_tokens = config["articles"] * config["long_article_words"] * TOKENS_PER_WORD
+    return (input_tokens * price_in + max_output_tokens * price_out) / 1e6
+
+
 class Pipeline:
-    def __init__(self, config):
+    def __init__(self, config, max_output_tokens=None, timeout_seconds=None):
+        """The demo sets both limits, so it knows the most an answer can cost and take. Eval runs set neither, which
+        keeps best exactly as tested."""
         self.config = config
+        self.max_output_tokens = max_output_tokens
+        self.timeout_seconds = timeout_seconds
+        self.max_usd = most_usd(config, max_output_tokens) if max_output_tokens else None
         search_config = read_config(config["embeddings_from"])
         self.search_config = search_config
         self.search = EmbeddingSearch(saved(store(search_config)))
@@ -85,7 +112,9 @@ class Pipeline:
         sc = self.search_config
         writer = self.config["writer"]
         with embedding(sc["embedding_model"]):
-            vector = np.asarray(embed([as_query(question)], sc["embedding_model"], sc["dimensions"])[0])
+            vector = np.asarray(
+                embed([as_query(question)], sc["embedding_model"], sc["dimensions"], self.timeout_seconds)[0]
+            )
         embedded = time.perf_counter() - started
         with stage("search") as span:
             scores = self.search.matrix @ vector
@@ -109,7 +138,11 @@ class Pipeline:
                 lambda: client().models.generate_content(
                     model=writer,
                     contents=prompt(question, sources),
-                    config=types.GenerateContentConfig(system_instruction=self.config["instructions"]),
+                    config=types.GenerateContentConfig(
+                        system_instruction=self.config["instructions"],
+                        max_output_tokens=self.max_output_tokens,  # thinking counts towards it
+                        http_options=http_options(self.timeout_seconds),
+                    ),
                 )
             )
             usage = response.usage_metadata

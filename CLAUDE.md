@@ -64,9 +64,12 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 ## Demo
 
 - `app/server.py` serves `app/static/` and two endpoints, `/api/status` and `/api/ask`, with the frozen `best` pipeline. Every new answer costs about $0.03, real money.
-- Limits, all from environment variables: `DEMO_DAILY_USD` (default $1) and `DEMO_TOTAL_USD` (default $10) switch live answers to replay, and `DEMO_PER_VISITOR` (default 20) caps new questions per visitor per day. The spend is saved after each answer in `DEMO_SPEND_FILE`, a local file or a `gs://` object, because Cloud Run scales to zero and memory would reset. Visitor counts are in memory and only keep a hash of the address.
+- Limits, all from environment variables: `DEMO_DAILY_USD` (default $1) and `DEMO_TOTAL_USD` (default $10) switch live answers to replay, and `DEMO_PER_VISITOR` (default 20) caps new questions per visitor per day. `DEMO_AT_ONCE` (default 4) limits how many answers are written at the same time; the rest get a 503 (`busy`). The spend is kept in `DEMO_SPEND_FILE`, a local file or a `gs://` object, because Cloud Run scales to zero and memory would reset. Visitor counts are in memory and only keep a hash of the address.
+- The caps are never passed. `Spend.hold` sets aside the most an answer can cost ($0.097) before it starts, and `Spend.settle` replaces it with the real cost, so live pauses at about 90% of the $1 cap. If the hold can't be saved, the answer never starts. An error from Google frees the hold, because Google doesn't bill those; any other failure, such as a timeout, counts in full. Saves to `gs://` only go through if nobody else saved since the read, so two revisions can overlap during a deploy.
+- The hold only works because the demo limits each answer to 8,192 output tokens, and Gemini counts thinking towards that (checked Dec 24: a limit of 200 stopped at 189 thinking and 7 answer tokens). The limit and a 60-second timeout are passed to `Pipeline` by `load_pipeline`, not set in `best.yaml`, and eval runs have neither.
 - `DEMO_MODE` is the kill switch: `live`, `replay` (examples only) or `off`. After the credit expires on Feb 27, 2027, set `replay`.
 - The example questions in `app/replay.json` come from the final-set run and are served free in every mode but `off`. Don't log question text: visitors may type personal details.
+- The visitor is the last address in `X-Forwarded-For`, the one Cloud Run added. Anything before it came from the visitor and could be made up to get round the daily limit.
 - The page renders answers with its own small Markdown code (`app/static/app.js`), escaping everything first; there are no outside scripts.
 
 ## Observability

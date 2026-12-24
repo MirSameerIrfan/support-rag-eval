@@ -100,14 +100,15 @@ def test_a_failed_answer_is_logged_as_an_error_with_its_traceback_on_a_failed_sp
 
 
 def test_reaching_a_cap_is_a_warning_and_the_spend_gauges_show_it(tmp_path, captured):
-    with demo(tmp_path, daily_usd=0.05) as (client, _, _):
+    with demo(tmp_path, daily_usd=0.06) as (client, _, _):
         ask(client, "first question")
         ask(client, "second question")
+        ask(client, "third question")
     [warning] = [log for log in captured.logs() if log.event_name == "rag.cap_reached"]
     assert warning.severity_text == "WARN"
     assert warning.attributes["rag.period"] == "today"
     assert captured.metric("rag.spend.usd", {"rag.period": "today"}) == 0.06
-    assert captured.metric("rag.spend_cap.usd", {"rag.period": "today"}) == 0.05
+    assert captured.metric("rag.spend_cap.usd", {"rag.period": "today"}) == 0.06
 
 
 def test_no_question_text_or_visitor_address_leaves_the_server(tmp_path, captured):

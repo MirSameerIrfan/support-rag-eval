@@ -39,3 +39,9 @@ pythonpath = ["ingest", "eval", "."]
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+logger-objects = ["app.telemetry.LOG"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["observability"]  # eval/observability.py, not the observability/ folder of Grafana files
