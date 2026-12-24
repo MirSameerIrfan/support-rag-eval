@@ -105,9 +105,10 @@ uv run python eval/own_answer.py "How do I connect a domain I already own?" --co
 
 ```sh
 uv run uvicorn app.server:app --reload             # http://127.0.0.1:8000
+app/deploy.sh                                      # put it on Cloud Run
 ```
 
-New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. The most an answer can cost is held under both caps before it starts, so questions asked at the same time can't pass them. Settings are listed in [`app/server.py`](app/server.py).
+New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. The most an answer can cost is held under both caps before it starts, so questions asked at the same time can't pass them. Settings are listed in [`app/server.py`](app/server.py). On Cloud Run it runs as one instance at most, with its own service account, and keeps the spend in a private bucket so the caps survive scaling to zero.
 
 It's instrumented with OpenTelemetry: each answer is one trace with a span per stage, the Gemini calls follow the GenAI conventions, and each request writes one summary log line whose trace ID is returned as `X-Reference`. Set `DEMO_TELEMETRY=console` to print it all, or point the standard `OTEL_EXPORTER_OTLP_*` variables at a collector. Question text is never recorded. The Grafana dashboard is in [`observability/`](observability/).
 

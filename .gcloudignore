@@ -1,0 +1,25 @@
+# What gcloud leaves out when it uploads the source to build the demo (app/deploy.sh). Without this file it would
+# follow .gitignore, which leaves out data/, and the Dockerfile needs three things from there.
+.gcloudignore
+.git/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.claude/
+.env
+.env.*
+*credentials*.json
+*service-account*.json
+.DS_Store
+
+# Not needed to run the demo
+docs/
+tests/
+ingest/
+eval/runs/
+eval/results/
+eval/sets/
+data/wixqa/
+data/embeddings/questions-*
+data/demo_spend.json

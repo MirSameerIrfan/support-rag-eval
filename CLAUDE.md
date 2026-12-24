@@ -23,6 +23,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - `uv run python eval/final_sheet.py`: write the blind sheet for grading the final set by hand (Step 4.2); `--read` saves the grades and scores both setups
 - `uv run uvicorn app.server:app --reload`: run the chat demo at http://127.0.0.1:8000 (new questions cost money; the examples are free)
 - `DEMO_TELEMETRY=console OTEL_METRIC_EXPORT_INTERVAL=5000 uv run uvicorn app.server:app`: run the demo with its traces, metrics and logs printed, to check the telemetry locally
+- `app/deploy.sh`: put the demo on Cloud Run (service `support-rag-demo`, us-central1); safe to rerun, and each run deploys a new revision. Outward-facing and costs money, so only with the user's approval
 - `uv run python app/build_replay.py`: rebuild the demo's example answers in `app/replay.json` from the final-set run, for free
 - `uv run python eval/scorecard.py`: rebuild `docs/scorecard.md` from the saved results and hand grades
 - `uv run python eval/run_eval.py --config baseline --set tune`: show what a run would cost; add `--run` to ask the missing questions (costs money). Once every question is logged, it rescores them for free. `--set final` is for baseline only, once (Step 4.2).
@@ -69,12 +70,13 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 - The hold only works because the demo limits each answer to 8,192 output tokens, and Gemini counts thinking towards that (checked Dec 24: a limit of 200 stopped at 189 thinking and 7 answer tokens). The limit and a 60-second timeout are passed to `Pipeline` by `load_pipeline`, not set in `best.yaml`, and eval runs have neither.
 - `DEMO_MODE` is the kill switch: `live`, `replay` (examples only) or `off`. After the credit expires on Feb 27, 2027, set `replay`.
 - The example questions in `app/replay.json` come from the final-set run and are served free in every mode but `off`. Don't log question text: visitors may type personal details.
+- On Cloud Run (`Dockerfile`, `app/start.sh`, `app/deploy.sh`): at most one instance, because visitor counts are in memory; CPU always on, so telemetry isn't held until the next request. The image copies three things from `data/`, which isn't in git, and `.gcloudignore` replaces `.gitignore` for the upload. Two service accounts: `support-rag-build` (Cloud Run Builder) and `support-rag-demo` (Vertex AI user, the spend bucket `support-rag-eval-demo`, the Grafana secret). The Grafana credential arrives as `GRAFANA_OTLP_AUTH`, and `start.sh` turns it into the OTLP header.
 - The visitor is the last address in `X-Forwarded-For`, the one Cloud Run added. Anything before it came from the visitor and could be made up to get round the daily limit.
 - The page renders answers with its own small Markdown code (`app/static/app.js`), escaping everything first; there are no outside scripts.
 
 ## Observability
 
-- OpenTelemetry, for Grafana Cloud's LGTM stack (Loki, Grafana, Tempo, Mimir) through a Grafana Alloy collector. `app/telemetry.py` installs the SDK; `DEMO_TELEMETRY` is `otlp` (the default when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), `console` or `none`. Endpoint, headers, service name and environment use the standard `OTEL_*` variables.
+- OpenTelemetry, for Grafana Cloud's LGTM stack (Loki, Grafana, Tempo, Mimir). The demo sends straight to Grafana Cloud's OTLP gateway; a Grafana Alloy collector in between is parked (Dec 24). `app/telemetry.py` installs the SDK; `DEMO_TELEMETRY` is `otlp` (the default when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), `console` or `none`. Endpoint, headers, service name and environment use the standard `OTEL_*` variables.
 - The pipeline's spans and metrics are in `eval/observability.py`, written against the API only, so eval runs record nothing and are unchanged. Each answer is one trace: the request, then `embeddings gemini-embedding-2`, `search`, `context` and `generate_content gemini-3.5-flash`.
 - The Gemini spans and metrics follow the GenAI conventions, which are still marked Development and moved to github.com/open-telemetry/semantic-conventions-genai: `gen_ai.provider.name` is `gcp.vertex_ai`, output tokens include thinking, and the token metrics are `gen_ai.client.inference.usage.*`. Our own names start with `rag.`.
 - Each `/api/ask` writes one summary log line (`otel.event.name` `rag.ask`) with its outcome, cost, tokens, timings and article IDs, as JSON on stdout and over OTLP. The `X-Reference` response header is the trace ID, which finds both.

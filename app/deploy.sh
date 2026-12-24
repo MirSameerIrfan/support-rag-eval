@@ -1,0 +1,56 @@
+#!/bin/bash
+# Puts the chat demo online on Cloud Run. Safe to run again: each step skips what already exists, and a rerun
+# deploys a new revision of the same service.
+#
+# Costs: each new answer is real money (about $0.03), capped by DEMO_DAILY_USD ($1) and DEMO_TOTAL_USD ($10).
+# Cloud Run, Cloud Build and Artifact Registry are billed to the project.
+set -euo pipefail
+
+PROJECT=support-rag-eval
+REGION=us-central1
+SERVICE=support-rag-demo
+BUCKET=support-rag-eval-demo   # holds only the spend file
+RUNTIME_SA="support-rag-demo@$PROJECT.iam.gserviceaccount.com"
+BUILD_SA="support-rag-build@$PROJECT.iam.gserviceaccount.com"
+OTLP=https://otlp-gateway-prod-ca-east-0.grafana.net/otlp
+
+cd "$(dirname "$0")/.."
+
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
+
+# Two service accounts, each with only what it needs: one builds the image, one runs the demo.
+for name in support-rag-demo support-rag-build; do
+  gcloud iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" --project "$PROJECT" >/dev/null 2>&1 ||
+    gcloud iam service-accounts create "$name" --project "$PROJECT" --display-name "$name"
+done
+gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$BUILD_SA" --role roles/run.builder \
+  --condition None >/dev/null
+gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$RUNTIME_SA" --role roles/aiplatform.user \
+  --condition None >/dev/null
+gcloud secrets add-iam-policy-binding grafana-otlp-auth --project "$PROJECT" --member "serviceAccount:$RUNTIME_SA" \
+  --role roles/secretmanager.secretAccessor >/dev/null
+
+# A private bucket for the spend file, so the caps survive Cloud Run scaling to zero.
+gcloud storage buckets describe "gs://$BUCKET" --project "$PROJECT" >/dev/null 2>&1 ||
+  gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location "$REGION" \
+    --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$RUNTIME_SA" \
+  --role roles/storage.objectUser >/dev/null
+
+gcloud artifacts repositories describe cloud-run-source-deploy --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 ||
+  gcloud artifacts repositories create cloud-run-source-deploy --repository-format docker --location "$REGION" \
+    --project "$PROJECT"
+
+# One instance at most, because the visitor counts live in memory. CPU stays on between requests, so telemetry is sent
+# as it happens rather than when the next visitor arrives. The 300-second timeout leaves room for Gemini's retries
+# (up to 75 seconds of waiting per call) on top of the 60-second limit per call.
+gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" \
+  --build-service-account "projects/$PROJECT/serviceAccounts/$BUILD_SA" \
+  --service-account "$RUNTIME_SA" \
+  --allow-unauthenticated \
+  --min-instances 0 --max-instances 1 --cpu 1 --memory 1Gi --no-cpu-throttling --cpu-boost --timeout 300 \
+  --set-env-vars "DEMO_SPEND_FILE=gs://$BUCKET/spend.json,OTEL_EXPORTER_OTLP_ENDPOINT=$OTLP,OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod" \
+  --set-secrets "GRAFANA_OTLP_AUTH=grafana-otlp-auth:latest" \
+  --quiet
+
+gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format "value(status.url)"

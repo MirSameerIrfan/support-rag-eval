@@ -25,4 +25,4 @@ Raise `DEMO_DAILY_USD` only on purpose. Below about $0.50, new answers can stop 
 
 ## Tested
 
-Dec 24, 2026: I ran the demo locally with a test spend file of $0.45 against a $0.50 cap, loading only the status endpoint, so nothing was charged. The alert fired and the email arrived within about 5 minutes. When the demo stopped, the rule went back to Normal about 6 minutes later: Grafana's metric store keeps returning the last value for 5 minutes before it counts as no data. Emails about an alert are batched every 5 minutes, so a resolved email can take up to 5 minutes more.
+Dec 24, 2026: I ran the demo locally with a test spend file of $0.45 against a $0.50 cap, loading only the status endpoint, so nothing was charged. The alert fired and the email arrived within about 5 minutes. When the demo stopped, the rule went back to Normal about 6 minutes later: Grafana's metric store keeps returning the last value for 5 minutes before it counts as no data. Emails about an alert are batched every 5 minutes, so the resolved email came a few minutes after that.
