@@ -1,0 +1,68 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: demo
+      folder: support-rag-demo
+      interval: 1m
+      rules:
+        - uid: dg89k3ewv6ewwe
+          title: Demo spend over 80% of daily cap
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: grafanacloud-prom
+              model:
+                editorMode: code
+                expr: max by (deployment_environment_name) (rag_spend_usd{rag_period="today"}) / max by (deployment_environment_name) (rag_spend_cap_usd{rag_period="today"})
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0.8
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: khtsldn
+          panelId: 3
+          noDataState: OK
+          execErrState: Error
+          for: 1m
+          annotations:
+            __dashboardUid__: khtsldn
+            __panelId__: "3"
+            description: 'Live answers switch to free examples at 100%. Check Recent questions on the dashboard: is one visitor asking a lot, or is it normal traffic?'
+            runbook_url: https://github.com/MirSameerIrfan/support-rag-eval/blob/main/docs/runbooks/spend-cap.md
+            summary: Demo spend is past 80% of today's cap
+          labels:
+            service: support-rag-demo
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: Email me

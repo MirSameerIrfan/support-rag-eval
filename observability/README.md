@@ -12,4 +12,16 @@
 
 The Environment dropdown filters every panel by `deployment.environment.name`, and red markers show when a spending cap was reached. Every panel has a description that says what normal looks like.
 
+## Alerts
+
+[`alerts/`](alerts/) holds the alert rules, exported from Grafana in its provisioning format. Each rule links to its runbook in [`docs/runbooks/`](../docs/runbooks/).
+
+| Rule | Fires when | Runbook |
+|---|---|---|
+| [`spend.yaml`](alerts/spend.yaml) | Today's spend passes 80% of the daily cap for a minute | [spend-cap.md](../docs/runbooks/spend-cap.md) |
+
+I test each one with a fire drill: I run the demo locally with values that should trigger the rule, and check that the email arrives.
+
+## Why answer time comes from the logs
+
 Answer time comes from the summary log lines, not from a metric. A metric series only exists after its first event, so `rate()` never counts that event, and every restart starts new series. When I compared the panels with the server's own log, the metric panels had missed the first answer after each restart. That answer is the cold start, and it includes the slowest answer of the run (11.4 seconds). The logs and traces had it.
