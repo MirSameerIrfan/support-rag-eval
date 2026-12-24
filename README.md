@@ -109,7 +109,7 @@ uv run uvicorn app.server:app --reload             # http://127.0.0.1:8000
 
 New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. Settings are listed in [`app/server.py`](app/server.py).
 
-It's instrumented with OpenTelemetry: each answer is one trace with a span per stage, the Gemini calls follow the GenAI conventions, and each request writes one summary log line whose trace ID is returned as `X-Reference`. Set `DEMO_TELEMETRY=console` to print it all, or point the standard `OTEL_EXPORTER_OTLP_*` variables at a collector. Question text is never recorded.
+It's instrumented with OpenTelemetry: each answer is one trace with a span per stage, the Gemini calls follow the GenAI conventions, and each request writes one summary log line whose trace ID is returned as `X-Reference`. Set `DEMO_TELEMETRY=console` to print it all, or point the standard `OTEL_EXPORTER_OTLP_*` variables at a collector. Question text is never recorded. The Grafana dashboard is in [`observability/`](observability/).
 
 **The final comparison and the scorecard**
 
@@ -127,6 +127,7 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 | `ingest/` | Download, clean and index the articles |
 | `eval/` | Both bots, the harness, configs, test sets, hand grades and results |
 | `app/` | The chat demo: a small FastAPI server and one page |
+| `observability/` | The Grafana dashboard for the demo |
 | `docs/` | The scorecard and the failure analysis |
 | `tests/` | Unit tests |
 | `data/` | Downloaded and built files (not in the repo) |

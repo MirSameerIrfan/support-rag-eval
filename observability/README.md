@@ -1,0 +1,15 @@
+# Observability
+
+[`dashboards/support-rag-demo.json`](dashboards/support-rag-demo.json) is the Grafana dashboard for the chat demo, in Grafana's v2 dashboard format (Grafana 12 and later). To load it, go to **Dashboards → New → Import** and pick the file. It uses Grafana Cloud's built-in data sources: `grafanacloud-prom`, `grafanacloud-logs` and `grafanacloud-traces`.
+
+| Row | Panels |
+|---|---|
+| Traffic and errors | Questions per minute by outcome, error rate, Vertex AI retries by status code |
+| Latency | Live answer time (p50 and p95), mean time per stage |
+| Cost | Spend against the daily and total caps, cost per answer, tokens per answer, thinking share |
+| Quality | Answers that open with a gap, answers that cite nothing, retrieval match score |
+| Logs and traces | Requests slower than 8 seconds, from Tempo, and one log line per question, each linking to its trace |
+
+The Environment dropdown filters every panel by `deployment.environment.name`, and red markers show when a spending cap was reached. Every panel has a description that says what normal looks like.
+
+Answer time comes from the summary log lines, not from a metric. A metric series only exists after its first event, so `rate()` never counts that event, and every restart starts new series. When I compared the panels with the server's own log, the metric panels had missed the first answer after each restart. That answer is the cold start, and it includes the slowest answer of the run (11.4 seconds). The logs and traces had it.
