@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from types import SimpleNamespace
 
+import embeddings
 import own_answer
 import pytest
 from fastapi.testclient import TestClient
@@ -228,6 +229,14 @@ def test_the_real_pipeline_is_loaded_with_an_output_limit_and_a_timeout(monkeypa
     pipeline = server.load_pipeline()
     assert (pipeline.max_output_tokens, pipeline.timeout_seconds) == (8192, 60)
     assert own_answer.most_usd(pipeline.config, pipeline.max_output_tokens) < 0.10
+
+
+def test_the_pipeline_gets_the_pieces_saved_in_the_image_when_there_are_some(monkeypatch, tmp_path):
+    monkeypatch.setattr(own_answer, "Pipeline", lambda config, **options: SimpleNamespace(**options))
+    monkeypatch.setattr(embeddings, "pieces_file", lambda words: tmp_path / f"pieces-{words}w.json")
+    assert server.load_pipeline().pieces is None  # it splits the articles itself
+    (tmp_path / "pieces-350w.json").write_text('{"a1:0": "Open Settings."}', encoding="utf-8")
+    assert server.load_pipeline().pieces == {"a1:0": "Open Settings."}
 
 
 def test_the_real_cost_replaces_the_hold(tmp_path):

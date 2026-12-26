@@ -91,9 +91,13 @@ def most_usd(config, max_output_tokens):
 
 
 class Pipeline:
-    def __init__(self, config, max_output_tokens=None, timeout_seconds=None):
+    def __init__(self, config, max_output_tokens=None, timeout_seconds=None, pieces=None):
         """The demo sets both limits, so it knows the most an answer can cost and take. Eval runs set neither, which
-        keeps best exactly as tested."""
+        keeps best exactly as tested.
+
+        pieces is {piece ID: text}. The demo passes the ones its image saved (app/build_pieces.py); otherwise they're
+        split from the articles here, which takes a few seconds.
+        """
         self.config = config
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
@@ -101,7 +105,12 @@ class Pipeline:
         search_config = read_config(config["embeddings_from"])
         self.search_config = search_config
         self.search = EmbeddingSearch(saved(store(search_config)))
-        self.pieces = {row["id"]: row["text"] for row in all_pieces(search_config["piece_words"])}
+        if pieces is None:
+            pieces = {row["id"]: row["text"] for row in all_pieces(search_config["piece_words"])}
+        missing = set(self.search.piece_ids) - pieces.keys()
+        if missing:
+            raise ValueError(f"{len(missing)} searchable pieces have no text, such as {min(missing)}")
+        self.pieces = pieces
         self.rows = defaultdict(list)  # article ID -> its rows in the search matrix, in piece order
         for row, piece_id in sorted(enumerate(self.search.piece_ids), key=lambda pair: int(pair[1].split(":")[1])):
             self.rows[piece_id.split(":")[0]].append(row)

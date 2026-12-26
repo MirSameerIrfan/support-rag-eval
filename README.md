@@ -105,7 +105,7 @@ uv run python eval/own_answer.py "How do I connect a domain I already own?" --co
 
 ```sh
 uv run uvicorn app.server:app --reload             # http://127.0.0.1:8000
-app/deploy.sh                                      # put it on Cloud Run
+app/deploy.sh                                      # put it on Cloud Run, private; DEMO_PUBLIC=yes makes it public
 ```
 
 New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. The most an answer can cost is held under both caps before it starts, so questions asked at the same time can't pass them. Settings are listed in [`app/server.py`](app/server.py). On Cloud Run it runs as one instance at most, with its own service account, and keeps the spend in a private bucket so the caps survive scaling to zero.

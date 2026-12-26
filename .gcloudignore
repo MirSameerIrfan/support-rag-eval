@@ -23,3 +23,5 @@ eval/sets/
 data/wixqa/
 data/embeddings/questions-*
 data/demo_spend.json
+# The Dockerfile builds its own pieces file
+data/pieces-*.json

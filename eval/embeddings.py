@@ -75,6 +75,18 @@ def all_pieces(max_words):
     return rows
 
 
+def pieces_file(max_words):
+    return DATA / f"pieces-{max_words}w.json"
+
+
+def save_pieces(max_words):
+    """Write {piece ID: text} for every piece to one file, so the demo can start without parsing 6,221 HTML files."""
+    pieces = {row["id"]: row["text"] for row in all_pieces(max_words)}
+    path = pieces_file(max_words)
+    path.write_text(json.dumps(pieces, ensure_ascii=False), encoding="utf-8")
+    return path, len(pieces)
+
+
 def as_document(piece):
     """The model has no task setting. Google's format for a searchable text is a title and text prefix."""
     return f"title: {piece['title']} | text: {piece['text']}"

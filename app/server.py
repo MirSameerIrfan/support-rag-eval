@@ -260,10 +260,15 @@ def load_examples():
 
 
 def load_pipeline():
-    from embeddings import read_config
+    from embeddings import pieces_file, read_config
     from own_answer import Pipeline
 
-    return Pipeline(read_config("best"), max_output_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=GEMINI_SECONDS)
+    config = read_config("best")
+    # The image saves the article pieces when it's built (app/build_pieces.py). Without them, as in a local run, the
+    # pipeline splits the 6,221 articles itself, which took 50 s on Cloud Run.
+    saved = pieces_file(read_config(config["embeddings_from"])["piece_words"])
+    pieces = json.loads(saved.read_text("utf-8")) if saved.exists() else None
+    return Pipeline(config, max_output_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=GEMINI_SECONDS, pieces=pieces)
 
 
 class Question(BaseModel):

@@ -2,6 +2,9 @@
 # Puts the chat demo online on Cloud Run. Safe to run again: each step skips what already exists, and a rerun
 # deploys a new revision of the same service.
 #
+# Private unless DEMO_PUBLIC=yes. Private means only accounts allowed to invoke it, such as the project's owner, can
+# open it, at localhost through `gcloud run services proxy` (printed at the end). A private deploy closes a public one.
+#
 # Costs: each new answer is real money (about $0.03), capped by DEMO_DAILY_USD ($1) and DEMO_TOTAL_USD ($10).
 # Cloud Run, Cloud Build and Artifact Registry are billed to the project.
 set -euo pipefail
@@ -15,6 +18,8 @@ BUILD_SA="support-rag-build@$PROJECT.iam.gserviceaccount.com"
 OTLP=https://otlp-gateway-prod-ca-east-0.grafana.net/otlp
 
 cd "$(dirname "$0")/.."
+
+if [ "${DEMO_PUBLIC:-no}" = yes ]; then ACCESS=--allow-unauthenticated; else ACCESS=--no-allow-unauthenticated; fi
 
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
 
@@ -47,10 +52,13 @@ gcloud artifacts repositories describe cloud-run-source-deploy --location "$REGI
 gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" \
   --build-service-account "projects/$PROJECT/serviceAccounts/$BUILD_SA" \
   --service-account "$RUNTIME_SA" \
-  --allow-unauthenticated \
+  "$ACCESS" \
   --min-instances 0 --max-instances 1 --cpu 1 --memory 1Gi --no-cpu-throttling --cpu-boost --timeout 300 \
   --set-env-vars "DEMO_SPEND_FILE=gs://$BUCKET/spend.json,OTEL_EXPORTER_OTLP_ENDPOINT=$OTLP,OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod" \
   --set-secrets "GRAFANA_OTLP_AUTH=grafana-otlp-auth:latest" \
   --quiet
 
 gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format "value(status.url)"
+if [ "$ACCESS" = --no-allow-unauthenticated ]; then
+  echo "Private. To open it: gcloud run services proxy $SERVICE --project $PROJECT --region $REGION --port 8080, then http://localhost:8080"
+fi

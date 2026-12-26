@@ -1,6 +1,8 @@
+import json
 from itertools import chain
 
-from embeddings import article_pieces, as_document, batches
+import embeddings
+from embeddings import all_pieces, article_pieces, as_document, batches, save_pieces
 
 PAGE = "<html><body><h1>Refunds</h1><p>{}</p><ul><li>{}</li></ul></body></html>"
 
@@ -35,3 +37,14 @@ def test_batches_respect_the_count_and_keep_the_order():
     packed = list(batches(texts))
     assert [len(batch) for batch in packed] == [100, 100, 50]
     assert list(chain(*packed)) == texts
+
+
+def test_saved_pieces_are_the_pieces_split_from_the_articles(tmp_path, monkeypatch):
+    monkeypatch.setattr(embeddings, "DATA", tmp_path)
+    (tmp_path / "html").mkdir()
+    (tmp_path / "html" / "a1.html").write_text(PAGE.format(" ".join(["a"] * 25), "b"), encoding="utf-8")
+    (tmp_path / "html" / "b2.html").write_text(PAGE.format("Cancel within 14 days.", "Café"), encoding="utf-8")
+    path, count = save_pieces(10)
+    assert path == tmp_path / "pieces-10w.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == {row["id"]: row["text"] for row in all_pieces(10)}
+    assert count == 4  # 10, 10 and the last 5 words with "b", then the whole second article

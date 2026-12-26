@@ -1,5 +1,7 @@
+import numpy as np
+import own_answer
 import pytest
-from own_answer import cited, most_usd, prompt, source_text
+from own_answer import Pipeline, cited, most_usd, prompt, source_text
 
 CONFIG = {"long_article_words": 12, "long_article_pieces": 2}
 SHORT = "<html><body><h1>Refunds</h1><p>Cancel within 14 days.</p></body></html>"
@@ -33,3 +35,24 @@ def test_a_long_article_is_given_as_its_best_pieces_in_their_original_order():
 def test_the_prompt_numbers_the_articles_and_ends_with_the_question():
     text = prompt("How do I get a refund?", ["Refunds\nCancel.", "Domains\nConnect."])
     assert text.index("[1] Refunds") < text.index("[2] Domains") < text.index("How do I get a refund?")
+
+
+@pytest.fixture
+def search(monkeypatch):
+    """A search over three pieces of two articles, without the real embeddings or articles."""
+    monkeypatch.setattr(own_answer, "read_config", lambda name: {"piece_words": 350})
+    monkeypatch.setattr(own_answer, "store", lambda config: None)
+    monkeypatch.setattr(own_answer, "saved", lambda path: {i: np.ones(3) for i in ("a1:0", "a1:1", "b2:0")})
+    monkeypatch.setattr(own_answer, "all_pieces", lambda words: pytest.fail("split the articles"))
+
+
+def test_the_pipeline_uses_the_pieces_it_is_given(search):
+    pieces = {"a1:0": "Open Settings.", "a1:1": "Click Save.", "b2:0": "Cancel within 14 days."}
+    pipeline = Pipeline({"embeddings_from": "hybrid"}, pieces=pieces)
+    assert pipeline.pieces == pieces
+    assert pipeline.rows == {"a1": [0, 1], "b2": [2]}
+
+
+def test_the_pipeline_wont_start_if_a_searchable_piece_has_no_text(search):
+    with pytest.raises(ValueError, match="1 searchable pieces have no text, such as a1:1"):
+        Pipeline({"embeddings_from": "hybrid"}, pieces={"a1:0": "Open Settings.", "b2:0": "Cancel within 14 days."})

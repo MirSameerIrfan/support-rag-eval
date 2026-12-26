@@ -18,5 +18,9 @@ COPY data/metadata.jsonl data/
 COPY data/html/ data/html/
 COPY data/embeddings/gemini-embedding-2-768-350w.jsonl data/embeddings/
 
+# Split the articles into their search pieces now, so starting up reads one file instead of parsing 6,221 articles,
+# which took 50 s on Cloud Run.
+RUN python app/build_pieces.py
+
 USER nobody
 CMD ["app/start.sh"]
