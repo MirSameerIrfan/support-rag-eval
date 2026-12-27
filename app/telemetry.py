@@ -20,10 +20,12 @@ from datetime import UTC, datetime
 # The stable HTTP names (http.server.request.duration, http.request.method). Set before FastAPI is instrumented.
 os.environ.setdefault("OTEL_SEMCONV_STABILITY_OPT_IN", "http")
 
-from opentelemetry import metrics, trace
+from opentelemetry import metrics, propagate, trace
+from opentelemetry.context import Context
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.logs import set_logger_provider
+from opentelemetry.propagators.textmap import TextMapPropagator
 from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
@@ -150,8 +152,30 @@ def flush():
         provider.force_flush()
 
 
+class NewTraces(TextMapPropagator):
+    """Reads no trace headers and writes none, so every request is the root of its own trace."""
+
+    def extract(self, carrier, context=None, getter=None):
+        return context if context is not None else Context()
+
+    def inject(self, carrier, context=None, setter=None):
+        pass
+
+    @property
+    def fields(self):
+        return set()
+
+
 def instrument(app):
-    """A server span and the HTTP metrics for every request but the static files."""
+    """A server span and the HTTP metrics for every request but the static files.
+
+    Every request starts its own trace, because the demo is where requests come in and the trace context they arrive
+    with isn't ours. Cloud Run's front end adds a traceparent header to each request, with its own sampling decision:
+    continuing it left most requests with no trace at all (Google marks most as not sampled) and the rest without a
+    root span, since Google's span never reaches Grafana. A visitor could also send one. The demo calls no services
+    that read trace headers, so nothing is lost by not passing them on.
+    """
+    propagate.set_global_textmap(NewTraces())
     FastAPIInstrumentor.instrument_app(app, excluded_urls="/static/", exclude_spans=["receive", "send"])
 
 

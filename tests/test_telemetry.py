@@ -68,6 +68,18 @@ def test_a_live_answer_is_one_trace_with_one_summary_log_line_found_by_its_refer
     assert captured.metric("http.server.request.duration", {"http.route": "/api/ask"}) == 1
 
 
+def test_each_request_starts_its_own_trace_whatever_trace_header_it_arrives_with(tmp_path, captured):
+    # What Cloud Run's front end adds to most requests: its own trace, marked not sampled (flags 00).
+    incoming = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+    with demo(tmp_path, pipeline=TokenPipeline()) as (client, _, _):
+        response = client.post("/api/ask", json={"question": "How do I connect my domain?"},
+                               headers={"traceparent": incoming})
+    span = server_span(captured)
+    assert span.parent is None  # the root, so Grafana gets the whole trace
+    assert format(span.context.trace_id, "032x") == response.headers["x-reference"] != incoming.split("-")[1]
+    assert span.context.trace_flags.sampled
+
+
 def test_every_outcome_is_counted(tmp_path, captured):
     with demo(tmp_path, per_visitor=1) as (client, _, _):
         ask(client, "   ")
