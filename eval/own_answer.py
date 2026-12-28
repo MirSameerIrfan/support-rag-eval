@@ -9,7 +9,8 @@
 
 On the tuning set a config answers its own list of questions and is compared with its compare_with run. On the final
 set it answers all 250 once and is compared with baseline_final_1, which run_eval.py makes. --judge judges the
-refusals on both sides that haven't been judged yet.
+refusals on both sides that haven't been judged yet. --compare-with names another run to compare with instead, such
+as Google's tuned setup on the final set (rephrase-off_final_1), and saves to <run>_vs_<other run>.json.
 
 Each answer is logged to eval/runs/<config>_<set>_1.jsonl with a record in the same format as answer.py's, so
 compare_runs.py and compare_pairs.py can read it. A stopped run carries on where it left off.
@@ -296,6 +297,8 @@ def main():
     parser.add_argument("--set", default="tune", choices=["tune", "final"],
                         help="tune: the config's own questions; final: the whole final test set, once (Step 4.2)")
     parser.add_argument("--judge", action="store_true", help="judge the refusals not judged yet (costs a little)")
+    parser.add_argument("--compare-with", metavar="RUN",
+                        help="compare with another run of the same questions, such as rephrase-off_final_1")
     args = parser.parse_args()
     config = read_config(args.config)
     pipeline = Pipeline(config)
@@ -315,7 +318,8 @@ def main():
             sys.exit(f"{args.config} lists no tuning questions: ask it one question, or use --set final")
         by_id = {q["id"]: q for q in questions}
         questions = [by_id[i] for i in config["questions"]]
-    compare_with = config["compare_with"] if args.set == "tune" else FINAL_BASELINE
+    usual = config["compare_with"] if args.set == "tune" else FINAL_BASELINE
+    compare_with = args.compare_with or usual
     done = answers(run_id)
     missing = [q for q in questions if q["id"] not in done]
     print(f"{run_id}: {len(questions) - len(missing)} of {len(questions)} answered, {len(missing)} left")
@@ -344,7 +348,8 @@ def main():
         print(f"{compare_with} hasn't run yet, so there's nothing to compare with")
         return
     result = summarise(questions, run_id, compare_with)
-    (RESULTS / f"{run_id}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    name = run_id if compare_with == usual else f"{run_id}_vs_{compare_with}"
+    (RESULTS / f"{name}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
 
 

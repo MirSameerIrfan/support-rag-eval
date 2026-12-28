@@ -85,5 +85,5 @@ Each change was tested on the tuning set (200 answerable and 20 unanswerable que
 - No automatic grader matched the hand grades well enough to judge correctness, so none is used for it: see `eval/results/grader_test.json`.
 - Google's support score doesn't separate good answers from flawed ones (0.65 against 0.66 on average), so there's no confidence gate.
 - The tuning set's answerable questions are WixQA's simulated ones and the final set's are expert-written, so the two sets differ in style. Both add questions that can't be answered.
-- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, with rephrasing off, wasn't run on it.
+- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, with rephrasing off, also ran on it once, on Dec 28, to check that comparison. It found every needed article for the same 155 of 206 as Google's defaults (21 gained, 21 lost), so the tuning-set gain didn't carry over, and my search beat it too (169, with 21 gained and 7 lost, p = 0.01). It refused properly 23 times out of 44 ([settings and details](../eval/configs/rephrase-off.yaml)).
 - My pipeline also paid $0.60, once, to embed the articles.

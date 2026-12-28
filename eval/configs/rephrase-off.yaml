@@ -12,6 +12,25 @@
 # either way. All the gains came from questions the baseline split in two, where each search gets only 5 results.
 # Blind hand picks on 15 pairs where the search result changed: this answer was better 10 times, the baseline's 3, and
 # 2 were the same. Where only this search found every needed article, its answer won all 9. Adopted for `best`.
+#
+# Final-set run (Dec 28, 2026), once. The final test (Dec 22) compared best with Google's defaults (baseline), not
+# with this, Google's tuned setup, so it overstated the search gap. This setup was chosen on Dec 15, before the final
+# set first ran, so running it once isn't tuning on the final set, and nothing is chosen from it.
+# Set before running it. Compared with best_final_1 on the same 250 questions:
+# - Every needed article given to the writer, of 206 answerable (best 169, baseline 155). If best gains more than it
+#   loses with sign test p < 0.05, my search beat Google's tuned setup on held-out questions. If this config gains more
+#   with p < 0.05, Google's tuned search did better. Otherwise they were level.
+# - Proper refusals of the 44 unanswerable questions, by the Flash refusal judge (best 31, baseline 25): reported as is.
+# - Accuracy isn't measured: that needs fresh blind hand grades.
+# Whatever comes out goes in the README and the scorecard.
+#
+# Final-set result (Dec 28): my search beat Google's tuned setup on held-out questions. Every needed article given
+# to the writer: best 169 of 206, this setup 155 (21 gained, 7 lost, p = 0.013). The tuning-set gain didn't carry
+# over: this setup found the same 155 as Google's defaults (21 gained, 21 lost). It gained on questions needing one
+# article (129 of 151 against 123) and lost on those needing several (26 of 55 against 32). The final set's questions
+# are longer (median 18 words against 12 on the tuning set) and twice as often need several articles (55 of 206
+# against 27 of 200), which likely suits Google's splitting. Proper refusals: 23 of 44, against 25 for the defaults
+# and 31 for best. 16 answers were skipped and 9 cite nothing; typical time 3.7 s, slow (p95) 5.9 s.
 
 app: wix-kb-500
 

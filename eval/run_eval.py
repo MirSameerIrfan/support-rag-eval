@@ -4,8 +4,8 @@
     uv run python eval/run_eval.py --config baseline --set tune --run    # ask the questions (costs money)
 
 Answers already in the log are never asked again, so a stopped run carries on where it left off, and a finished one
-can be rescored for free. Only baseline runs on the final test set, once (Step 4.2): best is our own pipeline
-and runs through own_answer.py.
+can be rescored for free. Only baseline (Step 4.2) and rephrase-off run on the final test set, once each: best is
+our own pipeline and runs through own_answer.py.
 """
 
 import argparse
@@ -21,6 +21,9 @@ from metrics import score, summarise
 RESULTS = EVAL / "results"
 SECONDS_BETWEEN_CALLS = 6.5  # the limit is 10 answers a minute
 USD_PER_ANSWER = 0.008  # list price: $4 per 1,000 searches plus $4 per 1,000 advanced answers
+# Google's setups allowed on the final test set, once each: its defaults (Step 4.2, Dec 22), and its tuned setup
+# (Dec 28), chosen on the tuning set before the final set first ran, so best is also compared with Google at its best.
+FINAL_CONFIGS = ("baseline", "rephrase-off")
 
 ask_with_retries = retry.Retry(
     predicate=retry.if_exception_type(
@@ -87,8 +90,8 @@ def main():
     parser.add_argument("--run", action="store_true", help="ask the missing questions; without it nothing is spent")
     args = parser.parse_args()
 
-    if args.set == "final" and (args.config != "baseline" or args.repeat != 1):
-        sys.exit("Only baseline runs on the final set here, and once. Best runs through own_answer.py.")
+    if args.set == "final" and (args.config not in FINAL_CONFIGS or args.repeat != 1):
+        sys.exit(f"Only {' and '.join(FINAL_CONFIGS)} run on the final set here, once. Best runs through own_answer.py.")
     config = load_config(args.config)
     questions = read_jsonl(EVAL / "sets" / f"{args.set}.jsonl")
     if args.unanswerable:

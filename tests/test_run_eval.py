@@ -19,3 +19,10 @@ def test_a_run_cannot_mix_settings(tmp_path, monkeypatch):
     log(tmp_path, monkeypatch, {"question_id": "q1", "config": {"max_results": 10}})
     with pytest.raises(SystemExit):
         run_eval.logged_calls("run", {"max_results": 25})
+
+
+@pytest.mark.parametrize(("config", "repeat"), [("results-5", 1), ("best", 1), ("rephrase-off", 2), ("baseline", 2)])
+def test_only_googles_default_and_tuned_setups_run_on_the_final_set_once(monkeypatch, config, repeat):
+    monkeypatch.setattr("sys.argv", ["run_eval.py", "--config", config, "--set", "final", "--repeat", str(repeat)])
+    with pytest.raises(SystemExit, match="Only baseline and rephrase-off"):
+        run_eval.main()

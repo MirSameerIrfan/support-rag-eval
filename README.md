@@ -4,7 +4,7 @@ A support bot that answers questions from Wix's 6,221 help articles, a Python ha
 
 ## Results
 
-Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Full details are in the [scorecard](docs/scorecard.md).
+Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Google's bot ran as it comes. Its best tuned setup, one search with the customer's own words, had found more on the tuning set (159 of 200 against 147), so I also ran it once on the held-out questions. It found every needed article for the same 155 of 206, and my search beat it too (21 gained, 7 lost, p = 0.01). Full details are in the [scorecard](docs/scorecard.md).
 
 | | Google's bot | My pipeline |
 | --- | --- | --- |

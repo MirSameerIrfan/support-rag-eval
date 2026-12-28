@@ -275,7 +275,10 @@ def scorecard(grades, compared):
         ),
         (
             "- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, "
-            "with rephrasing off, wasn't run on it."
+            "with rephrasing off, also ran on it once, on Dec 28, to check that comparison. It found every needed "
+            "article for the same 155 of 206 as Google's defaults (21 gained, 21 lost), so the tuning-set gain didn't "
+            "carry over, and my search beat it too (169, with 21 gained and 7 lost, p = 0.01). It refused properly 23 "
+            "times out of 44 ([settings and details](../eval/configs/rephrase-off.yaml))."
         ),
         "- My pipeline also paid $0.60, once, to embed the articles.",
     ]
