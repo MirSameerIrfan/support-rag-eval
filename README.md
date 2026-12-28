@@ -16,7 +16,7 @@ Both bots answered the same 250 held-out questions once, after every choice had 
 
 - My search found every article an answer needs more often than Google's (25 questions gained, 11 lost, p = 0.03), and my pipeline admitted it more often when the articles had no answer.
 - Accuracy came out level. Most graded questions had no search difference, and an answer was often right without every article the dataset lists.
-- My pipeline is slower and costs more, mostly because the model thinks before it answers.
+- My pipeline is slower and costs more, mostly because the model thinks before it answers. Less thinking makes it cheaper: on 80 tuning questions, turning thinking down from Gemini's default to LOW cut the cost by 40% (from $24 to $15 per 1,000 on those questions) and the typical time from 6.5 s to 3.6 s, with refusals unchanged. But the answers got shorter and less careful, so for now I've kept the default. Details are in [docs/optimization.md](docs/optimization.md).
 
 ## How it works
 
@@ -137,7 +137,7 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 
 - Move the account disclaimer to the end of answers, and test the change on fresh questions, since the final set has been used.
 - Add a safety check before answering. Both bots gave import steps for a list of 40,000 scraped email addresses.
-- Try a lower thinking level to make my pipeline faster and cheaper.
+- Grade the lower-thinking answers blind by hand, to decide whether 40% off is worth the less careful answers.
 - Ask a second person to grade 20 answers, to show how far two graders agree.
 - Put the chat demo online, with its spending caps.
 

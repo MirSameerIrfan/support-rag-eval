@@ -1,0 +1,43 @@
+# E9: reranking. Our embedding search (as in best) finds candidate articles, then Google's ranking model reads the
+# question with each piece of those articles and scores how well it answers it. An article scores as its best piece,
+# as in the embedding search. One change from best's search: the reranking step. Scored free of answers, on the 200
+# answerable tuning questions, like E7's search half (eval/rerank.py).
+#
+# Why: best gives the writer 8 articles because fewer lost needed ones. Embedding search finds every needed article
+# for 141 questions in its top 3, 151 in its top 5 and 173 in its top 8, but for 192 in its top 30. A reranker that
+# puts the needed ones first could make 5 articles enough (cheaper), or make 8 articles find more (better answers).
+#
+# Expected effect on cost, worked out before running: input is about 28% of an answer's cost ($0.0078 of $0.0278 on
+# the final set). Five articles instead of eight saves about 1,800 input tokens, about $0.0028, and one ranking query
+# costs $0.001, so about $0.0018 (6%) an answer, unless fewer articles also means less thinking. Writing time doesn't
+# depend on input size, so the ranking call adds its own time.
+#
+# Pass mark, written on Dec 26, 2026, before running. Either one is reason to test the answers next:
+#   A. Cheaper: the reranked top 5 finds every needed article for at least 170 of 200 (embedding top 8: 173).
+#   B. Better: the reranked top 8 finds every needed article for more questions than the embedding top 8 (173), with
+#      the gained and lost lists unlikely to be chance (sign test, p < 0.05).
+# Reported, not part of the mark: top 3, 4, 6 and 10; any needed article; the 27 multi-article questions; the same
+# with only the top 20 candidates (the scores are per piece, so the top 30 call covers it); the seven search failures
+# Google still misses; seconds per ranking call; cost.
+#
+# Result (Dec 26, 2026): failed both, and reranking made search worse.
+#   A. Failed: the reranked top 5 found every needed article for 143 of 200, against the 170 needed (embedding top 5:
+#      151, top 8: 173).
+#   B. Failed: the reranked top 8 found 161 against 173, with 9 gained and 21 lost (p = 0.043), so it's worse, and
+#      unlikely to be chance. Every depth was worse: top 3, 4, 6 and 10 gave 115, 127, 150 and 166, against 141, 145,
+#      162 and 175. Any needed article and the multi-article questions fell too (top 8: 171 against 178, and 14 of 27
+#      against 18). Reranking only the top 20 candidates was less bad (166 at top 8, 146 at top 5) but still worse.
+#   Not a bug: the needed articles were scored, just lower. The ranker reads each piece alone and most often swapped
+#   the needed article for a near-twin about another product or a broader one: for sim-0010 (show a client a refund),
+#   Bookings refunds came 1st and Payments refunds 14th; for sim-0156 (invoices), the needed article scored 0.84 against
+#   0.99 for a general one about account data. For sim-0169 it put "Connecting a Custom Domain to Your Link in Bio Page"
+#   1st and the article that says forwarding to a page isn't possible 13th. Only 3 of the 21 articles pushed out of the
+#   top 8 are "Request:" articles that say a feature isn't available.
+#   Each call took 0.15 s typical and 0.24 s at the 95th percentile (the first, 1.4 s). 54 pieces a question, $0.205.
+#   Not adopted. Mixing its score with the embedding score is untested, and would be chosen after seeing these numbers.
+
+embeddings_from: hybrid                    # best's embeddings: gemini-embedding-2, 768 numbers, 350-word pieces
+candidates: 30                             # articles from embedding search; all their pieces are ranked
+ranker: semantic-ranker-default-005        # Google's current default, pinned; reads up to 1,024 tokens a record
+usd_per_query: 0.001                       # $1 per 1,000 queries; a query is up to 100 records, and each 100 more is one more
+depths: [3, 4, 5, 6, 8, 10]

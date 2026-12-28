@@ -1,0 +1,349 @@
+{
+  "questions": 200,
+  "every needed article": {
+    "embedding": {
+      "3": 141,
+      "4": 145,
+      "5": 151,
+      "6": 162,
+      "8": 173,
+      "10": 175
+    },
+    "reranked": {
+      "3": 90,
+      "4": 108,
+      "5": 114,
+      "6": 119,
+      "8": 130,
+      "10": 141
+    },
+    "reranked, top 20 only": {
+      "3": 91,
+      "4": 113,
+      "5": 123,
+      "6": 133,
+      "8": 142,
+      "10": 151
+    }
+  },
+  "any needed article": {
+    "embedding": {
+      "3": 154,
+      "4": 158,
+      "5": 163,
+      "6": 170,
+      "8": 178,
+      "10": 180
+    },
+    "reranked": {
+      "3": 105,
+      "4": 120,
+      "5": 126,
+      "6": 132,
+      "8": 141,
+      "10": 153
+    },
+    "reranked, top 20 only": {
+      "3": 107,
+      "4": 127,
+      "5": 136,
+      "6": 145,
+      "8": 154,
+      "10": 163
+    }
+  },
+  "every needed article, multi-article questions": {
+    "embedding": {
+      "3": 9,
+      "4": 10,
+      "5": 11,
+      "6": 15,
+      "8": 18,
+      "10": 18
+    },
+    "reranked": {
+      "3": 2,
+      "4": 5,
+      "5": 6,
+      "6": 7,
+      "8": 9,
+      "10": 10
+    },
+    "reranked, top 20 only": {
+      "3": 2,
+      "4": 5,
+      "5": 6,
+      "6": 8,
+      "8": 10,
+      "10": 11
+    }
+  },
+  "A: reranked top 5, against 170 (embedding top 8: 173)": 114,
+  "B: reranked top 8 against embedding top 8": {
+    "questions": 200,
+    "before": 173,
+    "after": 130,
+    "gained": [
+      "sim-0077",
+      "sim-0087",
+      "sim-0112",
+      "sim-0197"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0006",
+      "sim-0007",
+      "sim-0026",
+      "sim-0028",
+      "sim-0033",
+      "sim-0038",
+      "sim-0040",
+      "sim-0041",
+      "sim-0044",
+      "sim-0045",
+      "sim-0047",
+      "sim-0053",
+      "sim-0056",
+      "sim-0057",
+      "sim-0062",
+      "sim-0070",
+      "sim-0088",
+      "sim-0089",
+      "sim-0094",
+      "sim-0105",
+      "sim-0106",
+      "sim-0115",
+      "sim-0120",
+      "sim-0130",
+      "sim-0132",
+      "sim-0136",
+      "sim-0137",
+      "sim-0139",
+      "sim-0144",
+      "sim-0148",
+      "sim-0149",
+      "sim-0150",
+      "sim-0156",
+      "sim-0160",
+      "sim-0161",
+      "sim-0163",
+      "sim-0168",
+      "sim-0169",
+      "sim-0171",
+      "sim-0172",
+      "sim-0174",
+      "sim-0177",
+      "sim-0184",
+      "sim-0190",
+      "sim-0194",
+      "sim-0195"
+    ],
+    "sign test p": 0.0
+  },
+  "reranked top 5 against embedding top 8": {
+    "questions": 200,
+    "before": 173,
+    "after": 114,
+    "gained": [
+      "sim-0077",
+      "sim-0087",
+      "sim-0197"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0004",
+      "sim-0006",
+      "sim-0007",
+      "sim-0016",
+      "sim-0019",
+      "sim-0020",
+      "sim-0024",
+      "sim-0026",
+      "sim-0028",
+      "sim-0029",
+      "sim-0033",
+      "sim-0037",
+      "sim-0038",
+      "sim-0040",
+      "sim-0041",
+      "sim-0044",
+      "sim-0045",
+      "sim-0047",
+      "sim-0053",
+      "sim-0056",
+      "sim-0057",
+      "sim-0062",
+      "sim-0069",
+      "sim-0070",
+      "sim-0088",
+      "sim-0089",
+      "sim-0093",
+      "sim-0094",
+      "sim-0099",
+      "sim-0105",
+      "sim-0106",
+      "sim-0115",
+      "sim-0118",
+      "sim-0120",
+      "sim-0130",
+      "sim-0132",
+      "sim-0136",
+      "sim-0137",
+      "sim-0139",
+      "sim-0143",
+      "sim-0144",
+      "sim-0148",
+      "sim-0149",
+      "sim-0150",
+      "sim-0152",
+      "sim-0156",
+      "sim-0158",
+      "sim-0160",
+      "sim-0161",
+      "sim-0163",
+      "sim-0168",
+      "sim-0169",
+      "sim-0171",
+      "sim-0172",
+      "sim-0174",
+      "sim-0177",
+      "sim-0179",
+      "sim-0184",
+      "sim-0190",
+      "sim-0194",
+      "sim-0195"
+    ],
+    "sign test p": 0.0
+  },
+  "reranked top 5 against embedding top 5": {
+    "questions": 200,
+    "before": 151,
+    "after": 114,
+    "gained": [
+      "sim-0021",
+      "sim-0077",
+      "sim-0087",
+      "sim-0095",
+      "sim-0119",
+      "sim-0193",
+      "sim-0197",
+      "sim-0198"
+    ],
+    "lost": [
+      "sim-0001",
+      "sim-0006",
+      "sim-0007",
+      "sim-0016",
+      "sim-0019",
+      "sim-0020",
+      "sim-0026",
+      "sim-0029",
+      "sim-0033",
+      "sim-0038",
+      "sim-0041",
+      "sim-0056",
+      "sim-0057",
+      "sim-0062",
+      "sim-0069",
+      "sim-0070",
+      "sim-0088",
+      "sim-0093",
+      "sim-0094",
+      "sim-0105",
+      "sim-0106",
+      "sim-0115",
+      "sim-0120",
+      "sim-0130",
+      "sim-0132",
+      "sim-0136",
+      "sim-0137",
+      "sim-0139",
+      "sim-0143",
+      "sim-0148",
+      "sim-0149",
+      "sim-0150",
+      "sim-0156",
+      "sim-0158",
+      "sim-0160",
+      "sim-0161",
+      "sim-0163",
+      "sim-0169",
+      "sim-0171",
+      "sim-0174",
+      "sim-0177",
+      "sim-0179",
+      "sim-0184",
+      "sim-0194",
+      "sim-0195"
+    ],
+    "sign test p": 0.0
+  },
+  "still missed by google (docs/failures.md), ranks of the needed articles": {
+    "sim-0004": {
+      "embedding": [
+        7
+      ],
+      "reranked": [
+        8
+      ]
+    },
+    "sim-0066": {
+      "embedding": [
+        18
+      ],
+      "reranked": [
+        26
+      ]
+    },
+    "sim-0104": {
+      "embedding": [
+        1
+      ],
+      "reranked": [
+        3
+      ]
+    },
+    "sim-0138": {
+      "embedding": [
+        14,
+        null
+      ],
+      "reranked": [
+        2,
+        null
+      ]
+    },
+    "sim-0169": {
+      "embedding": [
+        1
+      ],
+      "reranked": [
+        15
+      ]
+    },
+    "sim-0186": {
+      "embedding": [
+        null
+      ],
+      "reranked": [
+        null
+      ]
+    },
+    "sim-0197": {
+      "embedding": [
+        25,
+        15
+      ],
+      "reranked": [
+        5,
+        2
+      ]
+    }
+  },
+  "seconds per ranking call, p50 and p95": [
+    0.338,
+    0.526
+  ],
+  "records per question, median": 54.0,
+  "usd": 0
+}

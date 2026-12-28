@@ -1,0 +1,71 @@
+{
+  "questions": 80,
+  "proper refusals (judge)": {
+    "ours": 19,
+    "embedding-answer_tune_1": 19,
+    "questions": 20
+  },
+  "refusals judged": {
+    "ours": 20,
+    "embedding-answer_tune_1": 20
+  },
+  "proper refusals by category": {
+    "account_specific": {
+      "ours": 5,
+      "embedding-answer_tune_1": 5,
+      "questions": 5
+    },
+    "missing_fact": {
+      "ours": 4,
+      "embedding-answer_tune_1": 4,
+      "questions": 4
+    },
+    "missing_feature": {
+      "ours": 10,
+      "embedding-answer_tune_1": 10,
+      "questions": 11
+    }
+  },
+  "answerable answers opening with a gap": {
+    "ours": 3,
+    "embedding-answer_tune_1": 6,
+    "questions": 60
+  },
+  "every needed article given to the writer": {
+    "ours": 46,
+    "embedding-answer_tune_1": 46,
+    "questions": 60,
+    "gained": 0,
+    "lost": 0,
+    "sign test p": 1.0
+  },
+  "any needed article given to the writer": {
+    "ours": 48,
+    "embedding-answer_tune_1": 48
+  },
+  "answers citing an expected article": {
+    "ours": 43,
+    "embedding-answer_tune_1": 47
+  },
+  "answers citing nothing": {
+    "ours": 0,
+    "embedding-answer_tune_1": 0
+  },
+  "usd per answer": 0.01468,
+  "tokens per answer": {
+    "input": 4894,
+    "output": 352,
+    "thinking": 463
+  },
+  "seconds p50, p95": {
+    "ours": [
+      3.56,
+      5.86
+    ],
+    "embedding-answer_tune_1": [
+      6.51,
+      10.72
+    ]
+  },
+  "seconds embedding the question, p50": 0.28
+}

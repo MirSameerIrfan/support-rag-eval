@@ -1,6 +1,8 @@
 import numpy as np
 import own_answer
 import pytest
+from embeddings import read_config
+from google.genai import types
 from own_answer import Pipeline, cited, most_usd, prompt, source_text
 
 CONFIG = {"long_article_words": 12, "long_article_pieces": 2}
@@ -35,6 +37,13 @@ def test_a_long_article_is_given_as_its_best_pieces_in_their_original_order():
 def test_the_prompt_numbers_the_articles_and_ends_with_the_question():
     text = prompt("How do I get a refund?", ["Refunds\nCancel.", "Domains\nConnect."])
     assert text.index("[1] Refunds") < text.index("[2] Domains") < text.index("How do I get a refund?")
+
+
+def test_a_config_can_turn_the_writers_thinking_down_and_best_keeps_the_default():
+    assert own_answer.thinking({"thinking_level": "low"}).thinking_level == types.ThinkingLevel.LOW
+    assert own_answer.thinking(read_config("best")) is None
+    sent = types.GenerateContentConfig(thinking_config=own_answer.thinking(read_config("best")))
+    assert "thinking_config" not in sent.model_dump(exclude_none=True)
 
 
 @pytest.fixture

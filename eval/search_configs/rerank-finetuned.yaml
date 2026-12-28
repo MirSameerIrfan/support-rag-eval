@@ -1,0 +1,52 @@
+# E10: an open-source reranker, fine-tuned on Wix data, in place of Google's ranker from E9. One change from best's
+# search: a reranking step with this model. Scored like E9 on the 200 answerable tuning questions, with the same
+# candidates (all the pieces of embedding search's top 30 articles, from E9's log) and the same code (eval/rerank.py).
+#
+# Why: Google's general-purpose ranker made search worse (E9: 161 of 200 in the top 8, against 173), mostly by putting
+# a near-twin about another Wix product above the needed article. An open model can be trained on exactly that mistake.
+#
+# Training data: WixQA's 6,221 machine-written questions, one per article, none a word-for-word repeat of a tuning or
+# final question. For each, the right article's best-matching piece is the positive, and the best pieces of the articles
+# embedding search ranks highest after it are the hard negatives. 10% of them are held out to choose how long to train;
+# the tuning set is scored once, at the end. The final test set isn't used.
+#
+# Pass mark, written on Dec 26, 2026, before running. Either one is reason to test the answers next:
+#   A. Cheaper: the fine-tuned reranker's top 5 finds every needed article for at least 170 of 200 (embedding top 8: 173).
+#   B. Better: its top 8 finds every needed article for more questions than the embedding top 8 (173), with the gained
+#      and lost lists unlikely to be chance (sign test, p < 0.05).
+# Reported, not part of the mark: the unmodified model (what training added), Google's ranker (E9), top 3 to 10, any
+# needed article, the multi-article questions, the held-out training questions, training and scoring time, cost.
+#
+# Result (Dec 27, 2026): failed both, and fine-tuning made the reranker worse on the tuning questions.
+#   A. Failed: its top 5 found every needed article for 114 of 200, against the 170 needed.
+#   B. Failed: its top 8 found 130 against embedding search's 173 (4 gained, 47 lost).
+#   Every needed article, top 3/4/5/6/8/10: embedding 141/145/151/162/173/175; Google's ranker (E9) 115/127/143/150/
+#   161/166; bge unmodified 105/117/125/132/143/152; bge fine-tuned 90/108/114/119/130/141. A needed article ranked
+#   first: embedding 95, bge unmodified 79, fine-tuned 71, Google's ranker 64. Multi-article questions in the top 8: 18,
+#   13 unmodified, 9 fine-tuned.
+#   On the held-out machine-written questions, training worked: the right piece first for 95.5% after one pass (87.0%
+#   unmodified, embedding search 91.2%), and 95.2% after two, so pass 1 was kept. So it learned the training questions'
+#   kind, not real customers' questions.
+#   Why, most likely: (1) The machine-written questions were each written from one article and are easy (embedding
+#   search puts the right article first for 92%), unlike the simulated customer questions. (2) False negatives: the
+#   hard negatives are the near-twins, and for real questions a near-twin often answers too (for sim-0006, a refund for
+#   a domain, it ranked "Refund Policy for Wix Domains" first and the listed "Canceling Your Domain" 16th). Trained to
+#   push near-twins down, it became over-sharp: the median piece score fell from 0.083 to 0.000.
+#   A flaw in the scoring, which doesn't change the result: the logits were computed in half precision, so 65% of the
+#   fine-tuned scores tie (1.2% unmodified). Ties fall back to embedding order, so if anything they helped it.
+#   Machine: g4dn.xlarge (T4) in us-east-1, 50 minutes, about $0.45; two passes of 17 minutes each; scoring the 200
+#   tuning questions took 73 s (0.34 s a question). Training-question embeddings: about $0.03. Model revision
+#   2cfc18c9415c912f9d8155881c133215df768a70, transformers 5.27.1, torch 2.14.1. Logs in eval/runs/e10/.
+#   Not adopted. A second attempt would need negatives cleaned of articles that also answer, and real-style questions.
+
+embeddings_from: hybrid                # best's embeddings, for the candidates and the hard negatives
+candidates: 30                         # as in E9
+model: BAAI/bge-reranker-base          # 278M parameters, safetensors weights; the revision is recorded when it's loaded
+negatives: 7                           # hard negatives per training question
+held_out: 0.1
+max_length: 512
+learning_rate: 2.0e-5
+epochs: 2                              # at most; the held-out questions decide whether the first or second is kept
+machine: g4dn.xlarge in us-east-1      # NVIDIA T4, $0.526 an hour, stopped after 4 hours at most
+usd_per_query: 0                       # no charge per query: the cost is the machine's time
+depths: [3, 4, 5, 6, 8, 10]

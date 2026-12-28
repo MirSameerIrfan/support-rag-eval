@@ -74,6 +74,13 @@ def cited(answer, article_ids):
     return unique(article_ids[n - 1] for n in numbers if 1 <= n <= len(article_ids))
 
 
+def thinking(config):
+    """The writer's thinking level, if the config sets one (minimal, low, medium or high). Otherwise None, and Gemini
+    uses its own default, which is medium for gemini-3.5-flash. best doesn't set one, so it runs exactly as tested."""
+    level = config.get("thinking_level")
+    return types.ThinkingConfig(thinking_level=level.upper()) if level else None
+
+
 def prompt(question, sources):
     articles = "\n\n".join(f"[{n}] {text}" for n, text in enumerate(sources, 1))
     return f"## Help articles\n\n{articles}\n\n## Customer's question\n\n{question}"
@@ -149,6 +156,7 @@ class Pipeline:
                     contents=prompt(question, sources),
                     config=types.GenerateContentConfig(
                         system_instruction=self.config["instructions"],
+                        thinking_config=thinking(self.config),
                         max_output_tokens=self.max_output_tokens,  # thinking counts towards it
                         http_options=http_options(self.timeout_seconds),
                     ),

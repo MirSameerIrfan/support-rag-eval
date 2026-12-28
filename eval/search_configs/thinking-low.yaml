@@ -1,0 +1,150 @@
+# E8: best with the writer's thinking turned down from medium (Gemini's default) to low. One change.
+#
+# Why: thinking is 52% of what an answer costs and most of its wait. On the final set, best averaged 1,620 thinking
+# tokens before a 604-token answer, and writing takes about 1.7 s plus 3 ms per generated token (docs/optimization.md).
+# Search doesn't change, so its numbers carry over; only the writing can get better or worse.
+#
+# Compared with best's own answers to the same 80 tuning questions as E7 (embedding-answer_tune_1, Dec 20): the 20
+# unanswerable ones and 60 answerable ones.
+#
+# Pass mark, written on Dec 26, 2026, before running. All five must hold:
+#   1. Proper refusals of the 20 unanswerable questions, by the Flash refusal judge: at least 18 (best: 19). One lost
+#      is within run-to-run noise.
+#   2. Answerable answers opening with a gap: at most 8 of 60 (best: 6).
+#   3. Blind hand picks on 15 pairs from compare_pairs.py --before embedding-answer_tune_1: no more losses than wins.
+#   4. Cost per answer at most $0.0195, 80% of best's $0.0244 on these questions.
+#   5. Typical (p50) answer time at least 1 s faster than best's 6.5 s, so at most 5.5 s.
+# Reported, not part of the mark: tokens, slow (p95) time, answers citing an expected article (best: 47 of 60) and
+# citing nothing (best: 0). Every needed article given to the writer must match best exactly, since search is unchanged.
+#
+# Result (Dec 26, 2026): 4 of 5 passed; the hand picks are still to do, and the other quality checks lean to best.
+#   1. Passed: 19 of 20 proper refusals, the same as best (same in every category).
+#   2. Passed: 3 of 60 answerable answers open with a gap, against 6.
+#   3. Not done: the user couldn't pick yet (eval/runs/pairs_thinking-low_tune_1.md is still blank). At the user's
+#      request, a fresh Claude subagent picked instead. It matched only 7 of the user's 15 picks on the strict-prompt-2
+#      sheet (3 opposite winners; the bar for a judge is 11 and 1), so its picks don't count. On this sheet it
+#      preferred best 5 times and thinking low never, with 10 the same. Its reasons were caveats best kept and thinking
+#      low dropped, and two possibly misleading claims (sim-0047, sim-0169). It also had the project's CLAUDE.md, which
+#      mentions sim-0169, so it wasn't fully blind there.
+#      Fable at high effort, with the question IDs replaced by neutral labels, matched 9 of 15 with 3 opposite (the same
+#      3 as the first subagent), so its picks don't count either. It preferred best 6 times and thinking low never,
+#      with 9 the same (eval/runs/pairs_thinking-low_tune_1_fable.md).
+#      A fact check of sim-0047 and sim-0169 against the articles (Fable, blind to the sides,
+#      eval/runs/facts_thinking-low_tune_1.md) found best more accurate on both. On sim-0047 thinking low never says
+#      the articles give no way to add one month to the customer's own plan and goes straight to changing the billing
+#      cycle; best says so. On sim-0169 thinking low offers 301 redirects as a way to send a domain to a page, which the
+#      article it cites says isn't possible; best offers the home-page redirect and labels it as that.
+#      A Claude judge given standards written from the user's reasons came closest to the user yet: 26 of 30 untested
+#      hand picks matched, but 3 opposite winners against a bar of 2 (eval/runs/judge-test_claude.md), so it failed by
+#      one and its picks don't count. On this sheet it preferred best 7 times and thinking low never, with 8 the same.
+#   So the hand picks decide, but every check of quality so far leans to best. Not adopted unless the hand picks pass it.
+#   4. Passed: $0.0147 an answer (4,894 input, 352 answer and 463 thinking tokens), against $0.0244.
+#   5. Passed: 3.6 s typical and 5.9 s slow, against 6.5 s and 10.7 s (Google's search and answer: 3.9 s and 7.3 s).
+#   Search was unchanged (every needed article given for 46 of 60 on both sides). Answers citing an expected article
+#   fell from 47 to 43 of 60; none cite nothing. Cost of the run: $1.17, plus about $0.05 for judging.
+
+embeddings_from: hybrid          # the embedding model, size and pieces used for search
+articles: 8                      # Google's search gave the bot 8 articles on average
+long_article_words: 1200         # a longer article is given as its best-matching pieces instead
+long_article_pieces: 3
+writer: gemini-3.5-flash
+thinking_level: low             # the one change: Gemini's default for this model is medium
+compare_with: embedding-answer_tune_1
+instructions: |
+  You are a customer support assistant for Wix. Answer the customer's question using only the numbered help articles
+  below.
+
+  - Give the steps the customer needs in order, with the exact menu and button names from the articles. Don't leave out
+    a step they need. Extra detail is fine when the articles support it.
+  - If the articles give general steps that apply to the customer's case, such as how to edit or move any element, use
+    them, even when the articles don't name the customer's exact feature.
+  - If the articles don't answer the question, say that the articles you have don't cover it, and suggest contacting
+    Wix Customer Care. Don't say Wix doesn't offer something unless an article says so.
+  - Never guess about the customer's own account, payments, orders or decisions Wix staff make. Say you can't see
+    them, and point to where they can check or who can help.
+  - If the question could mean two different things, answer the more likely one and briefly cover the other.
+  - After each sentence that uses an article, cite it by number in square brackets, like [2].
+  - Write in plain, friendly language, using Markdown for steps and headings.
+questions:
+  - own-tune-01
+  - own-tune-02
+  - own-tune-03
+  - own-tune-04
+  - own-tune-05
+  - own-tune-06
+  - own-tune-07
+  - own-tune-08
+  - own-tune-09
+  - own-tune-10
+  - own-tune-11
+  - own-tune-12
+  - own-tune-13
+  - own-tune-14
+  - own-tune-15
+  - own-tune-16
+  - own-tune-17
+  - own-tune-18
+  - own-tune-19
+  - own-tune-20
+  # search changed
+  - sim-0001
+  - sim-0004
+  - sim-0028
+  - sim-0040
+  - sim-0047
+  - sim-0049
+  - sim-0050
+  - sim-0056
+  - sim-0062
+  - sim-0077
+  - sim-0081
+  - sim-0087
+  - sim-0089
+  - sim-0104
+  - sim-0105
+  - sim-0112
+  - sim-0113
+  - sim-0115
+  - sim-0117
+  - sim-0135
+  - sim-0136
+  - sim-0140
+  - sim-0156
+  - sim-0168
+  - sim-0169
+  - sim-0179
+  - sim-0181
+  - sim-0185
+  - sim-0190
+  - sim-0193
+  # random
+  - sim-0012
+  - sim-0015
+  - sim-0017
+  - sim-0018
+  - sim-0020
+  - sim-0021
+  - sim-0025
+  - sim-0026
+  - sim-0027
+  - sim-0035
+  - sim-0043
+  - sim-0064
+  - sim-0066
+  - sim-0067
+  - sim-0071
+  - sim-0096
+  - sim-0109
+  - sim-0121
+  - sim-0127
+  - sim-0128
+  - sim-0131
+  - sim-0152
+  - sim-0161
+  - sim-0165
+  - sim-0170
+  - sim-0173
+  - sim-0175
+  - sim-0196
+  - sim-0197
+  - sim-0198
