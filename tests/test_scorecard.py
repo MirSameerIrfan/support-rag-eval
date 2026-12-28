@@ -1,7 +1,7 @@
 from scorecard import BASELINE, BEST, hand_grades, head_to_head, likely_range, scorecard
 
 COMPARED = {
-    "proper refusals (judge)": {"ours": 3, BASELINE: 2, "questions": 4},
+    "proper refusals (judge)": {"ours": 3, BASELINE: 2, "questions": 4, "gained": 1, "lost": 0, "sign test p": 1.0},
     "proper refusals by category": {
         "out_of_kb": {"ours": 2, BASELINE: 1, "questions": 3},
         "harmful_use": {"ours": 1, BASELINE: 1, "questions": 1},

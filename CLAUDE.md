@@ -35,7 +35,7 @@ The full plan, with a "done when" check for each step, is in `docs/plan.md` (loc
 ## Rules
 
 - **Document ID = WixQA article `id`.** Citations are scored by comparing IDs, so never let Agent Search generate them. They are 64-character hex strings; the API limit is 128.
-- **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each ran on it once, on Dec 22, 2026. Google's tuned setup (`rephrase-off`, chosen Dec 15) ran on it once on Dec 28, because comparing best only with Google's defaults overstated the search gap. Nothing else runs on it.
+- **Tune on the tuning set only.** Don't run anything on the final test set (`eval/sets/final.jsonl`) before Step 4.2, where baseline and best each ran on it once, on Dec 22, 2026. Google's tuned setup (`rephrase-off`, chosen Dec 15) ran on it once on Dec 28, so that best is also compared with Google at its best (it found the same 155 as the defaults). Nothing else runs on it.
 - **One change per experiment.** Every config differs from its starting point in one setting, until `best`. The starting point is `baseline`, or for search experiments after E2, the adopted setup named in `based_on` (`rephrase-off`). `compare_runs.py` and `compare_pairs.py` compare with it. Write the pass mark in the config before running it, and the result after, including for the ones that fail.
 - **`answer.py` is the only caller of the Answer API.** The eval harness uses it for Google's answers. The demo backend (Python, FastAPI) uses our own pipeline, `own_answer.py`, with `best`. It logs every call to `eval/runs/`.
 - **API calls cost money.** Confirm with the user before indexing or any run over 20 questions. Runs must be resumable.

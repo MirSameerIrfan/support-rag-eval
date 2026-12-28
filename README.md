@@ -4,7 +4,7 @@ A support bot that answers questions from Wix's 6,221 help articles, a Python ha
 
 ## Results
 
-Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Google's bot ran as it comes. Its best tuned setup, one search with the customer's own words, had found more on the tuning set (159 of 200 against 147), so I also ran it once on the held-out questions. It found every needed article for the same 155 of 206, and my search beat it too (21 gained, 7 lost, p = 0.01). Full details are in the [scorecard](docs/scorecard.md).
+Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Google's bot ran as it comes. Its best tuned setup, one search with the customer's own words, had found more on the tuning set (159 of 200 against 147), so I also ran it once on the held-out questions. It found every needed article for the same 155 of 206, and my search beat it too (21 gained, 7 lost, p = 0.01). Full details are in the [scorecard](docs/scorecard.md), and how I measured all of it is in [docs/evaluation.md](docs/evaluation.md).
 
 | | Google's bot | My pipeline |
 | --- | --- | --- |
@@ -14,8 +14,9 @@ Both bots answered the same 250 held-out questions once, after every choice had 
 | Typical answer time | 4.6 s | 8.0 s |
 | Cost per 1,000 answers | $8 | $28 |
 
-- My search found every article an answer needs more often than Google's (25 questions gained, 11 lost, p = 0.03), and my pipeline admitted it more often when the articles had no answer.
-- Accuracy came out level. Most graded questions had no search difference, and an answer was often right without every article the dataset lists.
+- My search found every article an answer needs more often than Google's (25 questions gained, 11 lost, p = 0.03).
+- My pipeline also refused properly more often when the articles had no answer, but against Google's defaults that could be chance (9 questions gained, 3 lost, p = 0.15). Against its tuned setup it held (9 gained, 1 lost, p = 0.02). Most of the gain is on questions about things outside the help center.
+- I found no measurable difference in accuracy. Graded blind, my pipeline's answer was better on 2 of the 40 questions and worse on 3, and 40 questions can't rule out a small difference either way. Most graded questions had no search difference, and an answer was often right without every article the dataset lists.
 - My pipeline is slower and costs more, mostly because the model thinks before it answers. Less thinking makes it cheaper: on 80 tuning questions, turning thinking down from Gemini's default to LOW cut the cost by 40% (from $24 to $15 per 1,000 on those questions) and the typical time from 6.5 s to 3.6 s, with refusals unchanged. But the answers got shorter and less careful, so for now I've kept the default. Details are in [docs/optimization.md](docs/optimization.md).
 
 ## How it works
@@ -48,7 +49,7 @@ flowchart LR
 2. **Judges need testing too.** My first automatic judge passed 10 of the 13 answers I had marked flawed. Stricter versions and larger models caught more flaws but failed too many good answers.
 3. **Turning a feature off helped.** Google's query rephrasing splits a question into several searches with 5 results each. One search with the customer's own words found every needed article for 159 of 200 tuning questions, against 147.
 4. **The standard recipe can lose.** Combining keyword and embedding search scored below Google's search, because the weaker keyword list got an equal vote. Embedding search alone beat it on the tuning set, and again on the final set.
-5. **Better search isn't better answers.** My pipeline found more of the needed articles and refused better, but hand-graded accuracy didn't move. Most graded questions had no search difference, and answers were often right without every article the dataset lists.
+5. **Better search isn't better answers.** My pipeline found more of the needed articles and refused properly a little more often, but I found no measurable change in hand-graded accuracy. Most graded questions had no search difference, and answers were often right without every article the dataset lists.
 6. **Real tickets find new problems.** My instruction never to guess about a customer's account made the writer open about 21 answers to account and payment questions with "I cannot see your account", before the steps. The tuning questions rarely triggered it.
 
 [`docs/failures.md`](docs/failures.md) traces 26 flawed answers to their cause, search or writing, and has three postmortems.

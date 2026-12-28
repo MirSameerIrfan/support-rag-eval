@@ -129,8 +129,11 @@ def scorecard(grades, compared):
         ),
         "",
         (
-            "My pipeline finds more of the articles an answer needs and admits more often when there's no answer. "
-            "On the questions that do have one, the two were equally accurate. It's slower and costs more."
+            f"My pipeline gives the writer every needed article more often (p = {every['sign test p']:.2f}, question by "
+            "question). It also refuses properly more often when the articles have no answer, but with "
+            f"{unanswerable} questions that could be chance (p = {refusals['sign test p']:.2f}). On {graded} graded "
+            "questions I found no measurable difference in accuracy, which is not the same as showing they're equal. "
+            "It's slower and costs more."
         ),
         "",
         "## Answers, graded by hand",
@@ -199,6 +202,12 @@ def scorecard(grades, compared):
         ),
         f"| **All** | **{unanswerable}** | **{refusals[theirs]}** | **{refusals[ours]}** |",
         "",
+        (
+            f"- Question by question, my pipeline refused properly {refusals['gained']} times when Google's didn't, "
+            f"and failed {refusals['lost']} that Google's got (sign test p = {refusals['sign test p']:.2f}), so with "
+            f"{unanswerable} questions this difference could be chance. Most of it comes from questions outside the "
+            "help center."
+        ),
         (
             "- A proper refusal says the articles don't cover it, without guessing. Saying Wix doesn't support "
             "something counts as a guess unless an article says so."
@@ -278,7 +287,8 @@ def scorecard(grades, compared):
             "with rephrasing off, also ran on it once, on Dec 28, to check that comparison. It found every needed "
             "article for the same 155 of 206 as Google's defaults (21 gained, 21 lost), so the tuning-set gain didn't "
             "carry over, and my search beat it too (169, with 21 gained and 7 lost, p = 0.01). It refused properly 23 "
-            "times out of 44 ([settings and details](../eval/configs/rephrase-off.yaml))."
+            "times out of 44, and against it my pipeline's refusals held up (9 gained, 1 lost, p = 0.02) "
+            "([settings and details](../eval/configs/rephrase-off.yaml))."
         ),
         "- My pipeline also paid $0.60, once, to embed the articles.",
     ]

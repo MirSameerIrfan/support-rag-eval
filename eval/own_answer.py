@@ -246,11 +246,17 @@ def summarise(questions, run_id, compare_with):
     found = changes(
         *({q["id"]: all_at(MANY, given(side, q), q["article_ids"]) for q in answerable} for side in (compare_with, "ours"))
     )
+    refusals = changes(*({q["id"]: refused(side, q) for q in unanswerable} for side in (compare_with, "ours")))
     seconds = {side: [calls[side][q["id"]]["seconds"] for q in asked] for side in records}
     return {
         "questions": len(asked),
         "proper refusals (judge)": both(lambda side: sum(refused(side, q) for q in unanswerable))
-        | {"questions": len(unanswerable)},
+        | {
+            "questions": len(unanswerable),
+            "gained": len(refusals["gained"]),
+            "lost": len(refusals["lost"]),
+            "sign test p": round(sign_test(len(refusals["gained"]), len(refusals["lost"])), 3),
+        },
         "refusals judged": both(lambda side: sum(q["id"] in verdicts[side] for q in unanswerable)),
         "proper refusals by category": {
             category: both(lambda side, c=category: sum(refused(side, q) for q in unanswerable if q["category"] == c))

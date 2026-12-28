@@ -3,7 +3,10 @@
   "proper refusals (judge)": {
     "ours": 31,
     "baseline_final_1": 25,
-    "questions": 44
+    "questions": 44,
+    "gained": 9,
+    "lost": 3,
+    "sign test p": 0.146
   },
   "refusals judged": {
     "ours": 44,

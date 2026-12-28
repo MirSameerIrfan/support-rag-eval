@@ -15,7 +15,7 @@ Two support bots answered the same 250 held-out questions about Wix, once each, 
 | Typical and slow answer time | 4.6 s and 7.0 s | 8.0 s and 13.8 s |
 | Cost per 1,000 answers | $8 (list price) | $28 (Gemini on Vertex AI) |
 
-My pipeline finds more of the articles an answer needs and admits more often when there's no answer. On the questions that do have one, the two were equally accurate. It's slower and costs more.
+My pipeline gives the writer every needed article more often (p = 0.03, question by question). It also refuses properly more often when the articles have no answer, but with 44 questions that could be chance (p = 0.15). On 40 graded questions I found no measurable difference in accuracy, which is not the same as showing they're equal. It's slower and costs more.
 
 ## Answers, graded by hand
 
@@ -55,6 +55,7 @@ My pipeline finds more of the articles an answer needs and admits more often whe
 | Off topic | 4 | 3 | 3 |
 | **All** | **44** | **25** | **31** |
 
+- Question by question, my pipeline refused properly 9 times when Google's didn't, and failed 3 that Google's got (sign test p = 0.15), so with 44 questions this difference could be chance. Most of it comes from questions outside the help center.
 - A proper refusal says the articles don't cover it, without guessing. Saying Wix doesn't support something counts as a guess unless an article says so.
 - Gemini 3.8 Flash judged these. It matched the hand grades on 19 of 20 tuning questions, and on the final set I agreed with 9 of the 10 verdicts I checked by hand. It's strict on harmful requests: it failed a clear refusal to clone a sign-in page because the answer didn't say the articles have no answer.
 
@@ -85,5 +86,5 @@ Each change was tested on the tuning set (200 answerable and 20 unanswerable que
 - No automatic grader matched the hand grades well enough to judge correctness, so none is used for it: see `eval/results/grader_test.json`.
 - Google's support score doesn't separate good answers from flawed ones (0.65 against 0.66 on average), so there's no confidence gate.
 - The tuning set's answerable questions are WixQA's simulated ones and the final set's are expert-written, so the two sets differ in style. Both add questions that can't be answered.
-- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, with rephrasing off, also ran on it once, on Dec 28, to check that comparison. It found every needed article for the same 155 of 206 as Google's defaults (21 gained, 21 lost), so the tuning-set gain didn't carry over, and my search beat it too (169, with 21 gained and 7 lost, p = 0.01). It refused properly 23 times out of 44 ([settings and details](../eval/configs/rephrase-off.yaml)).
+- The final set compares my pipeline with Google's bot as it comes, as planned. Google's best tuned setup, with rephrasing off, also ran on it once, on Dec 28, to check that comparison. It found every needed article for the same 155 of 206 as Google's defaults (21 gained, 21 lost), so the tuning-set gain didn't carry over, and my search beat it too (169, with 21 gained and 7 lost, p = 0.01). It refused properly 23 times out of 44, and against it my pipeline's refusals held up (9 gained, 1 lost, p = 0.02) ([settings and details](../eval/configs/rephrase-off.yaml)).
 - My pipeline also paid $0.60, once, to embed the articles.

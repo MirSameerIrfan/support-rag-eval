@@ -3,7 +3,10 @@
   "proper refusals (judge)": {
     "ours": 31,
     "rephrase-off_final_1": 23,
-    "questions": 44
+    "questions": 44,
+    "gained": 9,
+    "lost": 1,
+    "sign test p": 0.021
   },
   "refusals judged": {
     "ours": 44,
