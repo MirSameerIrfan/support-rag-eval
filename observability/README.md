@@ -12,6 +12,16 @@
 
 The Environment dropdown filters every panel by `deployment.environment.name`, and red markers show when a spending cap was reached. Every panel has a description that says what normal looks like.
 
+## Ratings
+
+A thumbs up or down writes one `rag.feedback` log line with the answer's trace ID (`rag_reference`), its article IDs, its search score and the model version, and adds one to the `rag_feedback_total` metric. The question isn't kept, so a bad rating shows which articles were used, not what was asked. To list the bad ones in Loki:
+
+```
+{service_name="support-rag-demo"} | event_name="rag.feedback" | rag_helpful="false"
+```
+
+There's no dashboard panel for it yet.
+
 ## Alerts
 
 [`alerts/`](alerts/) holds the alert rules, exported from Grafana in its provisioning format. Each rule links to its runbook in [`docs/runbooks/`](../docs/runbooks/).

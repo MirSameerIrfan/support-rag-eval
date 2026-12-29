@@ -64,7 +64,7 @@
         "spec": {
           "id": 1,
           "title": "Questions per minute, by outcome",
-          "description": "Questions asked per minute, split by outcome: live (a new answer), example (a free saved answer), rejected (empty or too long), rate_limited, paused (a spending cap was reached), off, or error. Normal: low and bursty. If live stops and paused appears, look for a spending cap marker.",
+          "description": "Questions asked per minute, split by outcome: live (a new answer), example (a free saved answer), rejected (empty or too long), rate_limited, blocked (the safety check stopped it), paused (a spending cap was reached), off, or error. Normal: low and bursty. If live stops and paused appears, look for a spending cap marker.",
           "links": [],
           "data": {
             "kind": "QueryGroup",

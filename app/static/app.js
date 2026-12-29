@@ -6,6 +6,11 @@ const input = document.getElementById("question");
 const send = document.getElementById("send");
 const notice = document.getElementById("notice");
 const exampleList = document.getElementById("example-list");
+const startOver = document.getElementById("start-over");
+
+// The conversation so far, sent with each follow-up. It lives only in this page: the server keeps none of it.
+let history = [];
+let conversationNumber = 0; // so an answer still being written when the visitor starts over is dropped
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -105,6 +110,12 @@ function scrollDown() {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
+// Whether the reader is at the end of the page, so a growing answer should keep it in view. Someone who has scrolled up
+// to read is left where they are.
+function atEnd() {
+  return window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+}
+
 function addMessage(className, html) {
   const message = document.createElement("div");
   message.className = `message ${className}`;
@@ -137,10 +148,53 @@ function renderAnswer(data) {
     data.source === "example"
       ? "A saved answer from the final test, shown for free."
       : `Answered in ${data.seconds.toFixed(1)} seconds.`;
+  const rating = data.reference
+    ? `<p class="rating"><span>Was this helpful?</span>
+        <button type="button" data-helpful="true">Yes</button>
+        <button type="button" data-helpful="false">No</button></p>`
+    : "";
   return `<div class="answer">${markdown(data.answer, data.sources)}</div>${citedList}
     <details class="why"><summary>Why this answer? The ${data.sources.length} articles it was given</summary>
     <div class="sources"><ol>${searched}</ol></div></details>
-    <p class="meta">${meta}</p>`;
+    <p class="meta">${meta}</p>${rating}`;
+}
+
+// The Yes and No buttons send only the answer's reference, never its text.
+function listenForRating(message, reference) {
+  const rating = message.querySelector(".rating");
+  rating?.addEventListener("click", async (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    rating.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    let thanks = "Thanks for telling us.";
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference, helpful: button.dataset.helpful === "true" }),
+      });
+      if (!response.ok) thanks = "That answer can't be rated any more.";
+    } catch {
+      thanks = "Couldn't send that. Check your connection.";
+    }
+    rating.setAttribute("role", "status");
+    rating.textContent = thanks;
+  });
+}
+
+// The objects in a streamed response, one per line.
+async function* readLines(response) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += decoder.decode(value, { stream: !done });
+    const lines = rest.split("\n");
+    rest = lines.pop();
+    for (const line of lines) if (line) yield JSON.parse(line);
+    if (done) return;
+  }
 }
 
 function showNotice(text) {
@@ -148,36 +202,78 @@ function showNotice(text) {
   notice.hidden = !text;
 }
 
+// The finished response, however it came. A new answer is shown as it's written.
+async function receive(response, message) {
+  if (!response.headers.get("Content-Type")?.includes("ndjson")) {
+    const data = await response.json().catch(() => ({}));
+    return response.ok ? data : { error: data.detail || "Something went wrong. Please try again." };
+  }
+  let sources = [];
+  let text = "";
+  for await (const part of readLines(response)) {
+    if (part.type === "sources") {
+      sources = part.sources;
+      message.textContent = `Reading ${sources.length} articles, starting with “${sources[0].title}”`;
+    } else if (part.type === "text") {
+      text += part.text;
+      const following = atEnd();
+      message.classList.remove("pending");
+      message.innerHTML = `<div class="answer">${markdown(text, sources)}</div>`;
+      if (following) window.scrollTo({ top: document.body.scrollHeight });
+    } else if (part.type === "error") {
+      return { error: part.detail };
+    } else if (part.type === "done") {
+      return part;
+    }
+  }
+  return { error: "The answer was cut off. Please try again." };
+}
+
 async function ask(question) {
+  const asked = conversationNumber;
   addMessage("you", escapeHtml(question));
-  const pending = addMessage("bot pending", "Searching 6,221 articles and writing an answer, which takes about 8 seconds");
+  const message = addMessage("bot pending", "Searching 6,221 articles");
+  message.setAttribute("aria-busy", "true"); // screen readers wait for the whole answer
   send.disabled = true;
+  startOver.hidden = false;
+  let data;
   try {
     const response = await fetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, history, stream: true }),
     });
-    const data = await response.json().catch(() => ({}));
-    pending.classList.remove("pending");
-    if (!response.ok) {
-      pending.classList.add("error");
-      pending.textContent = data.detail || "Something went wrong. Please try again.";
-    } else if (data.paused) {
-      pending.textContent = data.message;
-      showNotice(data.message);
-    } else {
-      pending.innerHTML = renderAnswer(data);
-    }
+    data = await receive(response, message);
   } catch {
-    pending.classList.remove("pending");
-    pending.classList.add("error");
-    pending.textContent = "Couldn't reach the demo. Check your connection and try again.";
-  } finally {
-    send.disabled = false;
-    scrollDown();
+    data = { error: "Couldn't reach the demo. Check your connection and try again." };
   }
+  if (asked !== conversationNumber) return;
+  const following = atEnd();
+  message.classList.remove("pending");
+  if (data.error) {
+    message.classList.add("error");
+    message.textContent = data.error;
+  } else if (data.paused || data.blocked) {
+    message.textContent = data.message;
+    if (data.paused) showNotice(data.message);
+  } else {
+    message.innerHTML = renderAnswer(data);
+    listenForRating(message, data.reference);
+    history = [...history, { question, answer: data.answer }].slice(-2); // the server reads the last two
+  }
+  message.removeAttribute("aria-busy");
+  send.disabled = false;
+  if (following) scrollDown();
 }
+
+startOver.addEventListener("click", () => {
+  history = [];
+  conversationNumber += 1;
+  conversation.innerHTML = "";
+  startOver.hidden = true;
+  send.disabled = input.disabled;
+  input.focus();
+});
 
 async function loadStatus() {
   try {
@@ -188,7 +284,9 @@ async function loadStatus() {
       chip.type = "button";
       chip.className = "chip";
       chip.textContent = question;
-      chip.addEventListener("click", () => ask(question));
+      chip.addEventListener("click", () => {
+        if (!send.disabled) ask(question);
+      });
       exampleList.append(chip);
     }
     if (status.mode === "replay") {

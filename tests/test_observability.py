@@ -3,12 +3,14 @@
 from types import SimpleNamespace
 
 import embeddings
+import follow_ups
 import numpy as np
 import own_answer
 import pytest
 from google.genai import errors, types
 from observability import TRACER
 from opentelemetry.trace import SpanKind, StatusCode
+from own_answer import BrokenStream
 
 WRITER = "gemini-3.5-flash"
 QUESTION = "How do I connect my domain? My email is jane@example.com"
@@ -71,6 +73,72 @@ def test_an_answer_is_a_span_per_stage_under_the_request(pipeline, captured):
     assert spans["search"].attributes["rag.article_ids"] == ("a1", "a2")
     assert spans["embeddings gemini-embedding-2"].attributes["gen_ai.operation.name"] == "embeddings"
     assert not [v for span in spans.values() for v in span.attributes.values() if "jane@example.com" in str(v)]
+
+
+def part(text, output=None, thinking=0):
+    """One part of a streamed answer. Gemini's running token count comes with it."""
+    whole = response()
+    whole.text = text
+    whole.usage_metadata = output and SimpleNamespace(
+        prompt_token_count=1000, candidates_token_count=output, thoughts_token_count=thinking
+    )
+    return whole
+
+
+def test_a_streamed_answer_is_the_same_answer_with_the_same_cost(pipeline, captured):
+    parts = [part(None), part("Go to ", 40, 500), part("Domains [2].", 100, 500)]
+    pipeline.calls.generate_content_stream = lambda **_: iter(parts)
+    whole = pipeline.ask(QUESTION)
+    found, *text, result = pipeline.stream(QUESTION)
+    assert found == {"type": "found", "retrieved_ids": ["a1", "a2"], "usd": 0.0}
+    assert [event["text"] for event in text] == ["Go to ", "Domains [2]."]
+    timings = {"type", "seconds", "seconds_embedding", "seconds_writing", "seconds_first_text"}
+    assert {k: v for k, v in result.items() if k not in timings} == {k: v for k, v in whole.items() if k not in timings}
+    assert whole["model_version"] == "gemini-3.5-flash-001"
+    assert captured.metric("rag.cost.usd", {"gen_ai.request.model": WRITER}) == pytest.approx(2 * 0.0069)
+
+
+def test_the_writer_is_not_called_until_the_articles_have_been_taken(pipeline):
+    pipeline.calls.generate_content_stream = lambda **_: pytest.fail("called the writer")
+    events = pipeline.stream(QUESTION)
+    assert next(events)["type"] == "found"
+    events.close()
+
+
+def test_a_stream_that_breaks_partway_is_not_mistaken_for_a_call_google_refused(pipeline):
+    def breaks(**_):
+        yield part("Go to ", 40)
+        raise errors.APIError(503, {"error": {"message": "unavailable"}})
+
+    pipeline.calls.generate_content_stream = breaks
+    with pytest.raises(BrokenStream):
+        list(pipeline.stream(QUESTION))
+    pipeline.calls.generate_content_stream = lambda **_: iter([part("no token count")])
+    with pytest.raises(BrokenStream, match="token counts"):
+        list(pipeline.stream(QUESTION))
+
+
+def test_a_follow_up_is_searched_as_rewritten_and_answered_with_the_conversation(pipeline, monkeypatch, captured):
+    history = [{"question": "How do I add a domain?", "answer": "Go to Domains."}]
+    searched, written = [], []
+    monkeypatch.setattr(own_answer, "embed", lambda texts, *_: searched.extend(texts) or [[1.0, 0.0]])
+    pipeline.follow_ups = embeddings.read_config("follow-ups")
+    pipeline.timeout_seconds = 60
+
+    def rewrite(**call):
+        assert "How do I add a domain?" in call["contents"]
+        return part("How do I remove a domain?", 10)
+
+    monkeypatch.setattr(follow_ups, "client", lambda: SimpleNamespace(models=SimpleNamespace(generate_content=rewrite)))
+    pipeline.calls.generate_content_stream = lambda **call: written.append(call["contents"]) or iter([part("Yes.", 100)])
+    found, _, result = pipeline.stream("and remove it?", history)
+    rewrite_usd = (1000 * 1.50 + 10 * 9.00) / 1e6
+    assert found["usd"] == pytest.approx(rewrite_usd)
+    assert result["usd"] == pytest.approx(rewrite_usd + (1000 * 1.50 + 100 * 9.00) / 1e6)
+    assert searched == ["task: search result | query: How do I remove a domain?"]
+    assert "Customer: How do I add a domain?\n\nAssistant: Go to Domains." in written[0]
+    assert written[0].endswith("## Customer's question\n\nand remove it?")
+    assert captured.metric("rag.stage.duration", {"rag.stage": "rewrite"}) == 1
 
 
 def test_the_demos_limits_reach_gemini_and_an_eval_run_sends_none(pipeline):

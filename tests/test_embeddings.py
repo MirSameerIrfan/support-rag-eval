@@ -48,3 +48,32 @@ def test_saved_pieces_are_the_pieces_split_from_the_articles(tmp_path, monkeypat
     assert path == tmp_path / "pieces-10w.json"
     assert json.loads(path.read_text(encoding="utf-8")) == {row["id"]: row["text"] for row in all_pieces(10)}
     assert count == 4  # 10, 10 and the last 5 words with "b", then the whole second article
+
+
+def test_two_threads_asking_for_the_first_client_at_once_share_one(monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    made = []
+
+    class SlowClient:
+        def __init__(self, **settings):
+            time.sleep(0.05)  # long enough for the other thread to ask too
+            made.append(self)
+
+    monkeypatch.setattr(embeddings.genai, "Client", SlowClient)
+    embeddings._client.cache_clear()
+    start = threading.Barrier(2)
+
+    def ask(_):
+        start.wait()
+        return embeddings.client()
+
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            first, second = pool.map(ask, range(2))
+        assert first is second
+        assert len(made) == 1
+    finally:
+        embeddings._client.cache_clear()

@@ -1,0 +1,84 @@
+# Two-message conversations for testing follow-up questions (eval/follow_ups.py). Each follow-up asks for the same thing
+# as a tuning question, named in same_as, so the articles it needs are that question's article_ids.
+# The last two change the subject: the rewrite must not drag the old one along.
+
+- same_as: sim-0035
+  question: How do I connect a domain I already own to my site?
+  answer: Go to Domains in your dashboard, click Add an Existing Domain and choose Connect a domain you already own.
+  follow_up: it's from godaddy
+- same_as: sim-0080
+  question: How is my domain connected to Wix right now?
+  answer: Your domain is connected by name servers. You can see this under Domains in your dashboard.
+  follow_up: how do I switch that to pointing, it's with another host
+- same_as: sim-0026
+  question: How do I cancel a domain I bought from Wix?
+  answer: Open Domains in your dashboard, click the More Actions icon next to the domain and turn off auto-renew.
+  follow_up: and do I get my money back?
+- same_as: sim-0043
+  question: How do I connect a domain to Wix with name servers?
+  answer: Copy the Wix name servers from the connection steps and paste them in at your domain host.
+  follow_up: ok thats done. how do I add an MX record now
+- same_as: sim-0079
+  question: How do I crop an image on my mobile site?
+  answer: Select the image in the mobile editor and click the crop icon.
+  follow_up: it wont let me crop. can I just make it smaller
+- same_as: sim-0163
+  question: How do I add a language menu to my site?
+  answer: Add Wix Multilingual, and a language menu is added to your site's header.
+  follow_up: how do I move it on mobile
+- same_as: sim-0084
+  question: Can I move my site from the Wix Editor to the Studio Editor?
+  answer: You can't convert the site itself, but there are ways to rebuild it in the Studio Editor.
+  follow_up: and the other way round?
+- same_as: sim-0133
+  question: How do I add products to my Wix store?
+  answer: Go to Store Products in your dashboard and click New Product.
+  follow_up: can I change the order they show up in
+- same_as: sim-0117
+  question: How do I send an email marketing campaign?
+  answer: Go to Email Marketing in your dashboard, create a campaign, choose who gets it and click Send.
+  follow_up: how do I send it again but just to one group
+- same_as: sim-0032
+  question: How do I add a forum to my site?
+  answer: Add Wix Forum from the App Market, then set it up from your dashboard.
+  follow_up: every post waits for my approval, how do I turn that off
+- same_as: sim-0152
+  question: How do I duplicate my site?
+  answer: Open the Site Actions menu in your dashboard and click Duplicate Site.
+  follow_up: ok I made one by mistake, how do I delete the copy
+- same_as: sim-0054
+  question: How do I add a card to my Wix account?
+  answer: Go to your payment methods in the account settings and add the new card.
+  follow_up: and how do I take it off again
+- same_as: sim-0069
+  question: How do I add a portfolio to my site?
+  answer: Add Wix Portfolio, then create a project for each piece of work.
+  follow_up: can I put a whole pdf in it
+- same_as: sim-0167
+  question: How do I connect Google Calendar to Wix Bookings?
+  answer: Open your Bookings settings, choose Calendars and connect your Google account.
+  follow_up: its stopped updating, how do I unsync it and sync it again
+- same_as: sim-0126
+  question: How do I transfer my site to someone else?
+  answer: Open the Site Actions menu, click Transfer Site and enter the new owner's email address.
+  follow_up: I typed the wrong email, how do I cancel it
+- same_as: sim-0113
+  question: How do I set up shipping in Wix Stores?
+  answer: Go to Shipping and Delivery in your settings and set a rule for each region.
+  follow_up: how do I connect it to shippo
+- same_as: sim-0148
+  question: How do I get a business email with my domain?
+  answer: Go to Business Email in your dashboard and choose a mailbox for your domain.
+  follow_up: how do I buy more of them for the same domain
+- same_as: sim-0064
+  question: How do I create an automatic discount in my store?
+  answer: Go to Automatic Discounts in your dashboard and click New Discount.
+  follow_up: how do I remove it from one product
+- same_as: sim-0178
+  question: How do I connect a domain I already own to my site?
+  answer: Go to Domains in your dashboard, click Add an Existing Domain and choose Connect a domain you already own.
+  follow_up: What's the difference between 'site sessions' and 'unique visitors'?
+- same_as: sim-0060
+  question: How do I add a blog to my site?
+  answer: Open the App Market, find Wix Blog and click Add to Site.
+  follow_up: how to report someone infringing on copyright

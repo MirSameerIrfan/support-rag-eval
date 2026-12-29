@@ -15,7 +15,7 @@
       <h1>Ask the Wix help center</h1>
       <p class="lede">
         This bot searches Wix's 6,221 help articles, picks the 8 that best match your question, and writes an answer
-        that cites them. If the articles don't cover something, it says so.
+        that cites them. If the articles don't cover something, it says so. You can ask follow-up questions.
       </p>
       <p class="links">
         <a href="https://github.com/MirSameerIrfan/support-rag-eval/blob/main/docs/scorecard.md">How well it does</a>
@@ -33,6 +33,7 @@
     </section>
 
     <section id="conversation" class="conversation" aria-live="polite"></section>
+    <button type="button" id="start-over" class="chip start-over" hidden>Start over</button>
   </main>
 
   <footer class="composer">
@@ -43,8 +44,8 @@
       <button type="submit" id="send">Ask</button>
     </form>
     <p class="wrap fine-print">
-      Answers can be wrong, so check the cited articles. Questions are sent to Google's Gemini API to be answered; the
-      demo doesn't keep them. Built on Wix's public help center, and not affiliated with Wix.
+      Answers can be wrong, so check the cited articles. Your conversation is sent to Google to be checked and answered;
+      the demo doesn't keep it. Built on Wix's public help center, and not affiliated with Wix.
     </p>
   </footer>
 </body>

@@ -1,0 +1,55 @@
+# Runs on every pull request and every push to main. Nothing here calls a paid API or needs a key.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest
+      - name: Check that the page's script parses
+        run: node --check app/static/app.js
+
+  search:
+    name: Search regression check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # The dataset is pinned to one revision in download.py, so it only changes when that file does.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: wixqa
+        with:
+          path: data/wixqa
+          key: wixqa-${{ hashFiles('ingest/download.py') }}
+      - if: steps.wixqa.outputs.cache-hit != 'true'
+        run: uv run python ingest/download.py
+      - run: uv run python ingest/build_kb.py
+      - run: uv run python eval/search_check.py

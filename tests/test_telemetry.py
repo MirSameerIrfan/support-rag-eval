@@ -4,7 +4,7 @@ import logging
 from contextlib import contextmanager
 
 from opentelemetry.trace import StatusCode
-from test_demo import FakePipeline, ask, demo
+from test_demo import FakePipeline, FakeSafety, ask, demo, rate, stream
 
 from app import telemetry
 
@@ -15,7 +15,8 @@ class TokenPipeline(FakePipeline):
     def ask(self, question):
         result = super().ask(question)
         return result | {"seconds_embedding": 0.4, "seconds_writing": 6.8, "top_score": 0.71,
-                         "tokens": {"input": 9000, "output": 400, "thinking": 1600}}
+                         "tokens": {"input": 9000, "output": 400, "thinking": 1600},
+                         "model_version": "gemini-3.5-flash-001"}
 
 
 @contextmanager
@@ -58,6 +59,8 @@ def test_a_live_answer_is_one_trace_with_one_summary_log_line_found_by_its_refer
     assert log.attributes["rag.cost_usd"] == 0.03
     assert log.attributes["gen_ai.usage.output_tokens"] == 2000  # thinking counts as output
     assert log.attributes["rag.opens_with_gap"] is False
+    assert log.attributes["gen_ai.response.model"] == "gemini-3.5-flash-001"
+    assert log.attributes["rag.safety.verdict"] == "allow"
     [line] = [line for line in printed if line.get("otel.event.name") == "rag.ask"]
     assert line["trace_id"] == reference
     assert line["rag.outcome"] == "live"
@@ -92,11 +95,34 @@ def test_every_outcome_is_counted(tmp_path, captured):
         ask(client, "a question while off")
     with demo(tmp_path, pipeline=FakePipeline(fail=True)) as (client, _, _):
         ask(client, "a question that fails")
-    outcomes = ("rejected", "example", "live", "rate_limited", "paused", "off", "error")
+    with demo(tmp_path, safety=FakeSafety(verdict="harmful")) as (client, _, _):
+        ask(client, "a question it shouldn't help with")
+    outcomes = ("rejected", "example", "live", "rate_limited", "paused", "off", "error", "blocked")
     assert {o: captured.metric("rag.requests", {"rag.outcome": o}) for o in outcomes} == dict.fromkeys(outcomes, 1)
     assert [log.attributes["rag.outcome"] for log in asked(captured)] == [
-        "rejected", "example", "live", "rate_limited", "paused", "off", "error"
+        "rejected", "example", "live", "rate_limited", "paused", "off", "error", "blocked"
     ]
+
+
+def test_a_streamed_answer_is_one_trace_with_one_summary_log_line_too(tmp_path, captured):
+    with demo(tmp_path, pipeline=TokenPipeline()) as (client, _, _):
+        done = stream(client, "How do I connect my domain?")[-1]
+    [log] = asked(captured)
+    assert format(log.trace_id, "032x") == done["reference"]
+    assert log.attributes["rag.outcome"] == "live"
+    assert log.attributes["rag.first_text_seconds"] == 5.0
+    assert server_span(captured).attributes["rag.outcome"] == "live"
+
+
+def test_a_rating_is_logged_with_the_facts_of_the_answer_it_is_about(tmp_path, captured):
+    with demo(tmp_path, pipeline=TokenPipeline()) as (client, _, _):
+        reference = ask(client, "How do I connect my domain?").json()["reference"]
+        assert rate(client, reference, helpful=False) == 204
+    [log] = [log for log in captured.logs() if log.event_name == "rag.feedback"]
+    assert log.attributes["rag.reference"] == reference
+    assert log.attributes["rag.helpful"] is False
+    assert log.attributes["rag.article_ids"] == ("a1", "a2")
+    assert captured.metric("rag.feedback", {"rag.helpful": False}) == 1
 
 
 def test_a_failed_answer_is_logged_as_an_error_with_its_traceback_on_a_failed_span(tmp_path, captured):
@@ -131,6 +157,12 @@ def test_no_question_text_or_visitor_address_leaves_the_server(tmp_path, capture
             ask(client, question, address=address)
     with demo(tmp_path, pipeline=FakePipeline(fail=True)) as (client, _, _):
         ask(client, private, address=address)
+    with json_lines() as more, demo(tmp_path, safety=FakeSafety(verdict="harmful")) as (client, _, _):
+        stream(client, private, [{"question": private, "answer": private}], address=address)
+    with demo(tmp_path) as (client, _, _):
+        done = stream(client, private, [{"question": private, "answer": private}], address=address)[-1]
+        rate(client, done["reference"])
+    printed += more
 
     sent = [span.name for span in captured.spans()]
     for span in captured.spans():

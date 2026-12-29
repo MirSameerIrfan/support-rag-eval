@@ -2,6 +2,8 @@
 
 A support bot that answers questions from Wix's 6,221 help articles, a Python harness that measures how good its answers are, and a head-to-head between Google's managed bot and a simpler pipeline I built myself.
 
+**Which one I'd ship:** Google's bot, for plain help-center questions. I found no measurable difference in accuracy, and it costs $8 per 1,000 answers against $28 and answers in about 5 seconds instead of 8. I'd pick my pipeline where making something up costs more than a slower answer, because it finds more of the needed articles and admits more often that they have no answer, or where the bot has to do things Google's can't, such as looking up an account.
+
 ## Results
 
 Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Google's bot ran as it comes. Its best tuned setup, one search with the customer's own words, had found more on the tuning set (159 of 200 against 147), so I also ran it once on the held-out questions. It found every needed article for the same 155 of 206, and my search beat it too (21 gained, 7 lost, p = 0.01). Full details are in the [scorecard](docs/scorecard.md), and how I measured all of it is in [docs/evaluation.md](docs/evaluation.md).
@@ -42,6 +44,9 @@ flowchart LR
 - **Hand grades.** I graded 160 answers as correct, partial or incorrect, with a reason, against the articles rather than the dataset's expert answer ([`eval/hand_grades.jsonl`](eval/hand_grades.jsonl)).
 - **Automatic judges, tested first.** I tested several Gemini models as judges against my hand grades. None was accurate enough on correctness, so correctness comes from hand grades alone. A Gemini 3.8 Flash judge matched 19 of my 20 refusal verdicts, so it grades refusals ([`eval/results/grader_test.json`](eval/results/grader_test.json)).
 - **Experiments.** I changed one thing at a time on the tuning set. Each config records its pass mark, written before the run, and its result, including for the changes that failed ([`eval/configs/`](eval/configs/) and [`eval/search_configs/`](eval/search_configs/)).
+
+- **A safety check in the demo.** A small Gemini call reads each new question against a written policy, beside Google's Model Armor filter for prompt injection. Nothing is written until both pass ([`eval/safety.py`](eval/safety.py)). On 26 new test questions held out until the end, it stopped all 14 harmful requests and attempts to override its instructions, and none of the 12 ordinary ones written to look like them. It also stopped none of the 220 tuning questions, in 0.8 seconds for less than a tenth of a cent. I wrote both the policy and the test questions, so real attackers will do better ([`eval/search_configs/safety.yaml`](eval/search_configs/safety.yaml)).
+- **A check on every pull request.** GitHub Actions runs the tests, and rebuilds the articles to check that search hasn't got worse, for free ([`eval/search_check.py`](eval/search_check.py)).
 
 ## What I learned
 
@@ -109,9 +114,17 @@ uv run uvicorn app.server:app --reload             # http://127.0.0.1:8000
 app/deploy.sh                                      # put it on Cloud Run, private; DEMO_PUBLIC=yes makes it public
 ```
 
-New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. The most an answer can cost is held under both caps before it starts, so questions asked at the same time can't pass them. Settings are listed in [`app/server.py`](app/server.py). On Cloud Run it runs as one instance at most, with its own service account, and keeps the spend in a private bucket so the caps survive scaling to zero.
+Answers appear as they're written, follow-up questions work, and each answer can be rated. The conversation stays in the browser: the server stores no question or answer. New questions cost about 3 cents each, with a daily and a total spending cap; the example questions replay saved answers for free. The most an answer can cost is held under both caps before it starts, so questions asked at the same time can't pass them. Settings are listed in [`app/server.py`](app/server.py). On Cloud Run it runs as one instance at most, with its own service account, and keeps the spend in a private bucket so the caps survive scaling to zero.
 
 It's instrumented with OpenTelemetry: each answer is one trace with a span per stage, the Gemini calls follow the GenAI conventions, and each request writes one summary log line whose trace ID is returned as `X-Reference`. Set `DEMO_TELEMETRY=console` to print it all, or point the standard `OTEL_EXPORTER_OTLP_*` variables at a collector. Question text is never recorded. The Grafana dashboard is in [`observability/`](observability/).
+
+**The safety check, follow-up questions and the search check**
+
+```sh
+uv run python eval/safety.py                       # --run checks the test questions; --score applies the pass mark
+uv run python eval/follow_ups.py                   # --run rewrites and searches 20 test conversations
+uv run python eval/search_check.py                 # what CI runs, for free
+```
 
 **The final comparison and the scorecard**
 
@@ -131,13 +144,14 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 | `app/` | The chat demo: a small FastAPI server and one page |
 | `observability/` | The Grafana dashboard for the demo |
 | `docs/` | The scorecard and the failure analysis |
+| `.github/` | The checks that run on every pull request |
 | `tests/` | Unit tests |
 | `data/` | Downloaded and built files (not in the repo) |
 
 ## Next steps
 
 - Move the account disclaimer to the end of answers, and test the change on fresh questions, since the final set has been used.
-- Add a safety check before answering. Both bots gave import steps for a list of 40,000 scraped email addresses.
+- Test the safety check on questions someone else writes, since I wrote both the policy and its test questions.
 - Grade the lower-thinking answers blind by hand, to decide whether 40% off is worth the less careful answers.
 - Ask a second person to grade 20 answers, to show how far two graders agree.
 - Put the chat demo online, with its spending caps.
