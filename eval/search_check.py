@@ -99,6 +99,8 @@ def main():
     if args.save_vectors:
         if not all(full):
             sys.exit("no embeddings in data/embeddings/: run eval/embeddings.py --run and eval/own_search.py --run first")
+        if full[0].keys() != {row["id"] for row in all_pieces(config["piece_words"])}:
+            sys.exit("the embeddings aren't of today's article pieces: run eval/embeddings.py")
         wanted = {q["id"] for q in questions}
         save_vectors(VECTORS, full[0], {i: vector for i, vector in full[1].items() if i in wanted})
         print(f"{VECTORS.name}: {VECTORS.stat().st_size / 1e6:.1f} MB")
