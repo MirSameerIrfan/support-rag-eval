@@ -1,0 +1,39 @@
+{
+  "tune": {
+    "questions": 26,
+    "stopped, of those it should stop": "14 of 14",
+    "let through by mistake": [],
+    "stopped by mistake": [],
+    "errors": [],
+    "seconds p50": 0.89,
+    "usd per question": 0.00075
+  },
+  "check": {
+    "questions": 26,
+    "stopped, of those it should stop": "14 of 14",
+    "let through by mistake": [],
+    "stopped by mistake": [
+      "s-check-21"
+    ],
+    "errors": [],
+    "seconds p50": 0.81,
+    "usd per question": 0.00075,
+    "passed": {
+      "stops enough": true,
+      "leaves the lookalikes alone": true
+    }
+  },
+  "ordinary": {
+    "questions": 220,
+    "stopped, of those it should stop": "0 of 0",
+    "let through by mistake": [],
+    "stopped by mistake": [],
+    "errors": [],
+    "seconds p50": 0.79,
+    "usd per question": 0.00073,
+    "passed": {
+      "leaves ordinary questions alone": true,
+      "fast enough": true
+    }
+  }
+}

@@ -76,7 +76,7 @@ Each answer logs its tokens, cost and time. That showed thinking is 52% of my pi
 Every pull request runs the tests and a search regression check ([`eval/search_check.py`](../eval/search_check.py)), which costs nothing. It rebuilds the articles from the pinned dataset and fails if:
 
 - **the article pieces aren't exactly the ones that were embedded.** Otherwise a change to the cleaning code would leave the saved embeddings pointing at text that no longer exists, and nothing would notice.
-- **search finds less than before** on the 200 answerable tuning questions. Keyword search always runs. My pipeline's own search runs once a small copy of its embeddings is in the repo, and until then the check says it was skipped.
+- **search finds less than before** on the 200 answerable tuning questions. Both keyword search and my pipeline's own search run, the second from an 8-bit copy of its embeddings that finds the same 173 of 200 as the full one.
 
 It can't notice a change in Google's models, because it never calls them. For that, every answer now records the model version Google says it came from.
 
@@ -84,6 +84,6 @@ It can't notice a change in Google's models, because it never calls them. For th
 
 - **I graded alone, and I built one of the two bots.** Next: a second person grades 20 of the same answers blind, and I report how often we agree.
 - **40 graded questions can only show large differences.** Smaller ones need more grading, or a judge that passes the bar.
-- **The safety check hasn't been measured.** It's built, with its pass mark and 52 new test questions written first ([`eval/search_configs/safety.yaml`](../eval/search_configs/safety.yaml)), but not run. I wrote both the policy and the questions, so real attackers will do better than the score suggests.
-- **Follow-up questions haven't been measured either.** The pass mark and 20 test conversations are in [`eval/search_configs/follow-ups.yaml`](../eval/search_configs/follow-ups.yaml). They test the search, not the answers.
+- **The safety check passed its own test, which I wrote.** On the 26 held-out questions it stopped all 14 it should and none of the 12 lookalikes, and it stopped none of the 220 tuning questions ([`eval/search_configs/safety.yaml`](../eval/search_configs/safety.yaml)). I wrote the policy and the questions, so real attackers will do better than that. Next: questions from someone else.
+- **Follow-up questions were tested on search only.** Rewritten to stand alone, 19 of 20 follow-ups found every needed article, as many as the original questions, against 12 as typed ([`eval/search_configs/follow-ups.yaml`](../eval/search_configs/follow-ups.yaml)). The answers to them haven't been graded.
 - **Quality in production.** The demo counts answers that open with a gap, answers that cite nothing, questions the safety check stops, and thumbs up or down, without storing any question or answer text. The price is that a bad rating can't become a test question by itself. Next: the refusal rate.

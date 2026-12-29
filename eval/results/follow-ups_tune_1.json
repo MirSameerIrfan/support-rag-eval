@@ -1,0 +1,15 @@
+{
+  "conversations": 20,
+  "every needed article in the top 8": {
+    "as typed": 12,
+    "rewritten": 19,
+    "the tuning question": 19
+  },
+  "passed": {
+    "at most 2 fewer than the tuning question": true,
+    "at least 4 more than as typed": true
+  },
+  "missed after rewriting": [
+    "sim-0117"
+  ]
+}

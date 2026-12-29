@@ -13,7 +13,9 @@
 #      question itself.
 #   2. It finds them for at least 4 questions more than the follow-up as typed. Otherwise it isn't worth its second.
 #
-# Result: not run yet.
+# Result, Dec 29, 2026: passed both. The rewritten follow-up found every needed article in the top 8 for 19 of 20
+# conversations, the same as the tuning questions themselves (19), against 12 as typed. The one miss was sim-0117. A
+# rewrite cost about $0.0004. Scores: eval/results/follow-ups_tune_1.json.
 
 model: gemini-3.5-flash
 thinking_level: minimal

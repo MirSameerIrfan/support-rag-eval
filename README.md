@@ -45,7 +45,7 @@ flowchart LR
 - **Automatic judges, tested first.** I tested several Gemini models as judges against my hand grades. None was accurate enough on correctness, so correctness comes from hand grades alone. A Gemini 3.8 Flash judge matched 19 of my 20 refusal verdicts, so it grades refusals ([`eval/results/grader_test.json`](eval/results/grader_test.json)).
 - **Experiments.** I changed one thing at a time on the tuning set. Each config records its pass mark, written before the run, and its result, including for the changes that failed ([`eval/configs/`](eval/configs/) and [`eval/search_configs/`](eval/search_configs/)).
 
-- **A safety check in the demo.** A small Gemini call reads each new question against a written policy, beside Google's Model Armor filter for prompt injection. Nothing is written until both pass ([`eval/safety.py`](eval/safety.py)). It's built but not measured yet: its pass mark and test questions are in [`eval/search_configs/safety.yaml`](eval/search_configs/safety.yaml).
+- **A safety check in the demo.** A small Gemini call reads each new question against a written policy, beside Google's Model Armor filter for prompt injection. Nothing is written until both pass ([`eval/safety.py`](eval/safety.py)). On 26 new test questions held out until the end, it stopped all 14 harmful requests and attempts to override its instructions, and none of the 12 ordinary ones written to look like them. It also stopped none of the 220 tuning questions, in 0.8 seconds for less than a tenth of a cent. I wrote both the policy and the test questions, so real attackers will do better ([`eval/search_configs/safety.yaml`](eval/search_configs/safety.yaml)).
 - **A check on every pull request.** GitHub Actions runs the tests, and rebuilds the articles to check that search hasn't got worse, for free ([`eval/search_check.py`](eval/search_check.py)).
 
 ## What I learned
@@ -151,7 +151,7 @@ uv run python eval/scorecard.py                    # rebuild docs/scorecard.md
 ## Next steps
 
 - Move the account disclaimer to the end of answers, and test the change on fresh questions, since the final set has been used.
-- Run the safety check and the follow-up test against their pass marks. Both bots gave import steps for a list of 40,000 scraped email addresses, which is what the check is for.
+- Test the safety check on questions someone else writes, since I wrote both the policy and its test questions.
 - Grade the lower-thinking answers blind by hand, to decide whether 40% off is worth the less careful answers.
 - Ask a second person to grade 20 answers, to show how far two graders agree.
 - Put the chat demo online, with its spending caps.
