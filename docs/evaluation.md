@@ -71,9 +71,19 @@ I traced each of 26 flawed hand-graded answers to its cause, checking it against
 
 Each answer logs its tokens, cost and time. That showed thinking is 52% of my pipeline's cost and more than half its time, which pointed at the one setting worth testing ([details](optimization.md)). A setup that's more accurate but costs too much isn't a better setup.
 
+## 10. A check on every change
+
+Every pull request runs the tests and a search regression check ([`eval/search_check.py`](../eval/search_check.py)), which costs nothing. It rebuilds the articles from the pinned dataset and fails if:
+
+- **the article pieces aren't exactly the ones that were embedded.** Otherwise a change to the cleaning code would leave the saved embeddings pointing at text that no longer exists, and nothing would notice.
+- **search finds less than before** on the 200 answerable tuning questions. Keyword search always runs. My pipeline's own search runs once a small copy of its embeddings is in the repo, and until then the check says it was skipped.
+
+It can't notice a change in Google's models, because it never calls them. For that, every answer now records the model version Google says it came from.
+
 ## Limits, and what I'd add next
 
 - **I graded alone, and I built one of the two bots.** Next: a second person grades 20 of the same answers blind, and I report how often we agree.
 - **40 graded questions can only show large differences.** Smaller ones need more grading, or a judge that passes the bar.
-- **Evaluation in CI.** Run the free search measures on every change and fail it if search gets worse.
-- **Quality in production.** The demo already sends traces and metrics to Grafana. Next: refusal rate, citations per answer and answers that open with a gap as metrics, counted without storing any question or answer text.
+- **The safety check hasn't been measured.** It's built, with its pass mark and 52 new test questions written first ([`eval/search_configs/safety.yaml`](../eval/search_configs/safety.yaml)), but not run. I wrote both the policy and the questions, so real attackers will do better than the score suggests.
+- **Follow-up questions haven't been measured either.** The pass mark and 20 test conversations are in [`eval/search_configs/follow-ups.yaml`](../eval/search_configs/follow-ups.yaml). They test the search, not the answers.
+- **Quality in production.** The demo counts answers that open with a gap, answers that cite nothing, questions the safety check stops, and thumbs up or down, without storing any question or answer text. The price is that a bad rating can't become a test question by itself. Next: the refusal rate.

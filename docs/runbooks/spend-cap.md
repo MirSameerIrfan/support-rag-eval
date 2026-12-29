@@ -2,7 +2,7 @@
 
 **Alert:** `Demo spend over 80% of daily cap` (Grafana, folder `support-rag-demo`, severity warning)
 
-**What it means:** new answers today (UTC) have cost more than 80% of `DEMO_DAILY_USD` ($1 by default). Nothing is broken. The demo never passes the cap: it holds the most an answer can cost (about $0.10) before starting it, so it stops making new answers at about 90%, when there's no room for one more. Until midnight UTC it then serves only the saved examples, which are free.
+**What it means:** new answers today (UTC) have cost more than 80% of `DEMO_DAILY_USD` ($1 by default). Nothing is broken. The demo never passes the cap: it holds the most an answer can cost (about $0.13, its safety check included) before starting it, so it stops making new answers at about 87%, when there's no room for one more. Until midnight UTC it then serves only the saved examples, which are free.
 
 **Impact now:** none. Once new answers stop, visitors who type their own question get the examples instead.
 
@@ -21,7 +21,7 @@ Open the dashboard (`observability/dashboards/support-rag-demo.json`) on the las
 - **Abuse** (a burst, or many `rate_limited` lines): switch to examples only until tomorrow by setting `DEMO_MODE=replay`. On Cloud Run that's `gcloud run services update <service> --update-env-vars DEMO_MODE=replay --region <region> --project support-rag-eval`.
 - **Each answer costs more:** something changed in the prompt, the articles or the model's thinking. Compare a recent trace with an older one before changing anything.
 
-Raise `DEMO_DAILY_USD` only on purpose. Below about $0.50, new answers can stop before this alert fires. `DEMO_TOTAL_USD` ($10 by default) caps all spending and doesn't reset.
+Raise `DEMO_DAILY_USD` only on purpose. Below about $0.70, new answers can stop before this alert fires. `DEMO_TOTAL_USD` ($10 by default) caps all spending and doesn't reset.
 
 ## Tested
 

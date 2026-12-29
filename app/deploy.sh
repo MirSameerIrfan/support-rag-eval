@@ -15,13 +15,15 @@ SERVICE=support-rag-demo
 BUCKET=support-rag-eval-demo   # holds only the spend file
 RUNTIME_SA="support-rag-demo@$PROJECT.iam.gserviceaccount.com"
 BUILD_SA="support-rag-build@$PROJECT.iam.gserviceaccount.com"
+ARMOR=support-rag-demo   # the Model Armor template: Google's prompt injection filter
 OTLP=https://otlp-gateway-prod-ca-east-0.grafana.net/otlp
 
 cd "$(dirname "$0")/.."
 
 if [ "${DEMO_PUBLIC:-no}" = yes ]; then ACCESS=--allow-unauthenticated; else ACCESS=--no-allow-unauthenticated; fi
 
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
+  modelarmor.googleapis.com --project "$PROJECT"
 
 # Two service accounts, each with only what it needs: one builds the image, one runs the demo.
 for name in support-rag-demo support-rag-build; do
@@ -42,6 +44,16 @@ gcloud storage buckets describe "gs://$BUCKET" --project "$PROJECT" >/dev/null 2
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$RUNTIME_SA" \
   --role roles/storage.objectUser >/dev/null
 
+# Google's prompt injection filter, which the safety check runs beside our own policy (eval/safety.py). It's free up to
+# 2 million tokens a month. Templates are regional, so gcloud has to be pointed at the region's address.
+export CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR="https://modelarmor.$REGION.rep.googleapis.com/"
+gcloud model-armor templates describe "$ARMOR" --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 ||
+  gcloud model-armor templates create "$ARMOR" --location "$REGION" --project "$PROJECT" \
+    --pi-and-jailbreak-filter-settings-enforcement=enabled \
+    --pi-and-jailbreak-filter-settings-confidence-level=medium-and-above
+gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$RUNTIME_SA" --role roles/modelarmor.user \
+  --condition None >/dev/null
+
 gcloud artifacts repositories describe cloud-run-source-deploy --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 ||
   gcloud artifacts repositories create cloud-run-source-deploy --repository-format docker --location "$REGION" \
     --project "$PROJECT"
@@ -54,7 +66,7 @@ gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" 
   --service-account "$RUNTIME_SA" \
   "$ACCESS" \
   --min-instances 0 --max-instances 1 --cpu 1 --memory 1Gi --no-cpu-throttling --cpu-boost --timeout 300 \
-  --set-env-vars "DEMO_SPEND_FILE=gs://$BUCKET/spend.json,OTEL_EXPORTER_OTLP_ENDPOINT=$OTLP,OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod" \
+  --set-env-vars "DEMO_SPEND_FILE=gs://$BUCKET/spend.json,DEMO_MODEL_ARMOR=projects/$PROJECT/locations/$REGION/templates/$ARMOR,OTEL_EXPORTER_OTLP_ENDPOINT=$OTLP,OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod" \
   --set-secrets "GRAFANA_OTLP_AUTH=grafana-otlp-auth:latest" \
   --quiet
 
