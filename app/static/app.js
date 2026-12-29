@@ -110,6 +110,12 @@ function scrollDown() {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
+// Whether the reader is at the end of the page, so a growing answer should keep it in view. Someone who has scrolled up
+// to read is left where they are.
+function atEnd() {
+  return window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+}
+
 function addMessage(className, html) {
   const message = document.createElement("div");
   message.className = `message ${className}`;
@@ -210,8 +216,10 @@ async function receive(response, message) {
       message.textContent = `Reading ${sources.length} articles, starting with “${sources[0].title}”`;
     } else if (part.type === "text") {
       text += part.text;
+      const following = atEnd();
       message.classList.remove("pending");
       message.innerHTML = `<div class="answer">${markdown(text, sources)}</div>`;
+      if (following) window.scrollTo({ top: document.body.scrollHeight });
     } else if (part.type === "error") {
       return { error: part.detail };
     } else if (part.type === "done") {
@@ -240,6 +248,7 @@ async function ask(question) {
     data = { error: "Couldn't reach the demo. Check your connection and try again." };
   }
   if (asked !== conversationNumber) return;
+  const following = atEnd();
   message.classList.remove("pending");
   if (data.error) {
     message.classList.add("error");
@@ -254,6 +263,7 @@ async function ask(question) {
   }
   message.removeAttribute("aria-busy");
   send.disabled = false;
+  if (following) scrollDown();
 }
 
 startOver.addEventListener("click", () => {

@@ -107,7 +107,7 @@ class BrokenStream(Exception):
 
 class Pipeline:
     def __init__(self, config, max_output_tokens=None, timeout_seconds=None, pieces=None, follow_ups=None,
-                 max_history_chars=0):
+                 max_history_bytes=0):
         """The demo sets both limits, so it knows the most an answer can cost and take. Eval runs set neither, which
         keeps best exactly as tested.
 
@@ -121,11 +121,11 @@ class Pipeline:
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
         self.follow_ups = follow_ups
-        self.max_rewrite_usd = most_rewrite_usd(follow_ups, max_history_chars) if follow_ups else 0.0
+        self.max_rewrite_usd = most_rewrite_usd(follow_ups, max_history_bytes) if follow_ups else 0.0
         self.max_usd = None
         if max_output_tokens:
-            # The writer reads the conversation too. One token per character is more than any it will really be.
-            history_usd = max_history_chars * PRICES[config["writer"]][0] / 1e6
+            # The writer reads the conversation too, at most a token per byte (prices.most_call_usd).
+            history_usd = max_history_bytes * PRICES[config["writer"]][0] / 1e6
             self.max_usd = most_usd(config, max_output_tokens) + history_usd + self.max_rewrite_usd
         search_config = read_config(config["embeddings_from"])
         self.search_config = search_config

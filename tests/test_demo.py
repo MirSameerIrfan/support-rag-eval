@@ -464,10 +464,38 @@ def test_a_follow_up_takes_the_last_turns_cut_to_size_to_the_pipeline_and_the_sa
     with demo(tmp_path, safety=safety) as (client, pipeline, _):
         stream(client, "and on mobile?", turns)
         assert [turn["question"] for turn in pipeline.history] == ["question 2", "question 3"]
-        assert {len(turn["answer"]) for turn in pipeline.history} == {server.MAX_ANSWER_CHARS}
+        assert {len(turn["answer"]) for turn in pipeline.history} == {server.MAX_ANSWER_BYTES}
         assert safety.checked == [("and on mobile?", pipeline.history)]
         stream(client, "a first question", [empty])
         assert pipeline.history == []
+
+
+def test_earlier_turns_are_cut_by_bytes_so_the_hold_covers_any_language_and_lose_their_citation_markers(tmp_path):
+    rare = "\U00020000"  # a rare CJK character: 4 bytes in UTF-8, and it can be as many tokens
+    turns = [{"question": rare * 500, "answer": "Go to Domains [2] and click Connect [1, 3]. " + rare * 2000}]
+    with demo(tmp_path) as (client, pipeline, _):
+        stream(client, "and on mobile?", turns)
+    [turn] = pipeline.history
+    assert len(turn["question"].encode()) == server.MAX_CHARS
+    assert len(turn["answer"].encode()) <= server.MAX_ANSWER_BYTES
+    assert turn["answer"].startswith("Go to Domains and click Connect. ")
+
+
+def test_the_hold_counts_the_longest_question_at_four_bytes_a_character():
+    from prices import QUESTION_BYTES
+
+    assert server.MAX_CHARS * 4 <= QUESTION_BYTES
+
+
+@pytest.mark.parametrize("usd, counted", [(0.002, 0.002), (None, 0.01)])
+def test_a_failed_safety_check_counts_its_real_cost_when_it_is_known(tmp_path, usd, counted):
+    from safety import SafetyCheckFailed
+
+    failure = SafetyCheckFailed("Model Armor gave no verdict", usd)
+    with demo(tmp_path, safety=FakeSafety(fail=failure, max_usd=0.01)) as (client, pipeline, _):
+        assert ask(client, "How do I connect my domain?").status_code == 502
+    assert pipeline.asked == []
+    assert saved(tmp_path)["usd"] == counted
 
 
 def rate(client, reference, helpful=True):

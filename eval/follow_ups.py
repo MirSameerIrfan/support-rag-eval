@@ -18,7 +18,7 @@ from embeddings import as_query, client, embed, http_options, read_config, with_
 from google.genai import types
 from metrics import all_at
 from observability import generation, record_generation
-from prices import most_call_usd, usage_and_cost
+from prices import QUESTION_BYTES, most_call_usd, usage_and_cost
 from run_eval import RESULTS, read_jsonl
 
 RUN_ID = "follow-ups_tune_1"
@@ -31,9 +31,10 @@ def conversation(history):
     return "\n\n".join(f"Customer: {turn['question']}\n\nAssistant: {turn['answer']}" for turn in history)
 
 
-def most_rewrite_usd(config, max_history_chars):
-    # The newest message is on top of the history, and 1,000 characters is twice the longest the demo takes.
-    return most_call_usd(config["model"], config["instructions"], max_history_chars + 1000, config["max_output_tokens"])
+def most_rewrite_usd(config, max_history_bytes):
+    # The newest message is on top of the history.
+    return most_call_usd(config["model"], config["instructions"], max_history_bytes + QUESTION_BYTES,
+                         config["max_output_tokens"])
 
 
 def standalone(question, history, config, timeout_seconds=None):

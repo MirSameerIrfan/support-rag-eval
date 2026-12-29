@@ -62,15 +62,17 @@ APP = Path(__file__).parent
 ROOT = APP.parent
 sys.path.insert(0, str(ROOT / "eval"))
 
-from compare_runs import opens_with_gap
+from compare_runs import opens_with_gap, without_markers
 from run_eval import read_jsonl
 
 from app import telemetry
 
-MAX_CHARS = 500
+MAX_CHARS = 500  # per question. At up to 4 bytes a character, that's prices.QUESTION_BYTES, which the hold counts
 MAX_TURNS = 2  # earlier questions and answers a follow-up is read with
-MAX_ANSWER_CHARS = 2000  # of each earlier answer. Most are shorter
-MAX_HISTORY_CHARS = MAX_TURNS * (MAX_CHARS + MAX_ANSWER_CHARS + 50)  # 50 for the labels round each turn
+# Earlier turns are cut by their size in UTF-8, not by characters. Gemini never makes a token of less than a byte, so in
+# any language the bytes are the most tokens a turn can cost, and the hold covers them. English is cut as before.
+MAX_ANSWER_BYTES = 2000  # of each earlier answer. Most are shorter
+MAX_HISTORY_BYTES = MAX_TURNS * (MAX_CHARS + MAX_ANSWER_BYTES + 50)  # 50 for the labels round each turn
 RATEABLE = 1000  # the latest answers that can still be rated
 MAX_OUTPUT_TOKENS = 8192  # per answer, thinking included. The longest of 330 logged answers used 5,931
 GEMINI_SECONDS = 60  # per call. The slowest whole answer in the final-set run took 19
@@ -301,9 +303,19 @@ def payload(record, articles):
     }
 
 
+def cut(text, size):
+    """At most size bytes of text in UTF-8, without breaking a character."""
+    return text.encode()[:size].decode(errors="ignore")
+
+
 def recent(history):
-    """The last few turns, cut to size. They come from the browser, so they can say anything."""
-    turns = [{"question": normalise(turn.question)[:MAX_CHARS], "answer": turn.answer.strip()[:MAX_ANSWER_CHARS]}
+    """The last few turns, cut to size. They come from the browser, so they can say anything.
+
+    An earlier answer's citation markers are taken out: its [2] was the second of that answer's articles, and the next
+    answer numbers its own.
+    """
+    turns = [{"question": cut(normalise(turn.question), MAX_CHARS),
+              "answer": cut(without_markers(turn.answer).strip(), MAX_ANSWER_BYTES)}
              for turn in history[-MAX_TURNS:]]
     return [turn for turn in turns if turn["question"] and turn["answer"]]
 
@@ -326,14 +338,14 @@ def load_pipeline():
     saved = pieces_file(read_config(config["embeddings_from"])["piece_words"])
     pieces = json.loads(saved.read_text("utf-8")) if saved.exists() else None
     return Pipeline(config, max_output_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=GEMINI_SECONDS, pieces=pieces,
-                    follow_ups=read_config("follow-ups"), max_history_chars=MAX_HISTORY_CHARS)
+                    follow_ups=read_config("follow-ups"), max_history_bytes=MAX_HISTORY_BYTES)
 
 
 def load_safety(template):
     from embeddings import read_config
     from safety import SafetyCheck
 
-    return SafetyCheck(read_config("safety"), template, GEMINI_SECONDS, MAX_HISTORY_CHARS)
+    return SafetyCheck(read_config("safety"), template, GEMINI_SECONDS, MAX_HISTORY_BYTES)
 
 
 class Turn(BaseModel):
@@ -456,7 +468,11 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
         checking = workers.submit(copy_context().run, safety.check, question, history)
 
         def checked_usd():
-            return safety.max_usd if checking.exception() else checking.result()["usd"]
+            """What the check cost. If it failed after the policy call, as when Model Armor can't be reached, that call's
+            real cost is known; otherwise the most it could have cost."""
+            if not (error := checking.exception()):
+                return checking.result()["usd"]
+            return usd if (usd := getattr(error, "usd", None)) is not None else safety.max_usd
 
         parts = pipeline.stream(question, history)
         rewrite_usd = pipeline.max_rewrite_usd if history else 0.0  # its real cost comes with the articles

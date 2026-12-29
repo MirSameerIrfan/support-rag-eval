@@ -72,8 +72,8 @@ def test_the_most_an_answer_can_cost_includes_the_conversation_and_its_rewrite(s
     config = {"embeddings_from": "hybrid", "writer": "gemini-3.5-flash", "articles": 8, "long_article_words": 1200}
     alone = Pipeline(config, max_output_tokens=8192, pieces=pieces)
     follow_ups = {"model": "gemini-3.5-flash", "instructions": "x" * 1000, "max_output_tokens": 300}
-    chat = Pipeline(config, max_output_tokens=8192, pieces=pieces, follow_ups=follow_ups, max_history_chars=5000)
-    rewrite = (7000 * 1.50 + 300 * 9.00) / 1e6  # instructions, conversation and room for the question
+    chat = Pipeline(config, max_output_tokens=8192, pieces=pieces, follow_ups=follow_ups, max_history_bytes=5000)
+    rewrite = (8000 * 1.50 + 300 * 9.00) / 1e6  # instructions, conversation and the longest question, in bytes
     assert alone.max_rewrite_usd == 0
     assert chat.max_rewrite_usd == pytest.approx(rewrite)
     assert chat.max_usd == pytest.approx(alone.max_usd + 5000 * 1.50 / 1e6 + rewrite)
