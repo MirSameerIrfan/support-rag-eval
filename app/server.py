@@ -460,6 +460,7 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
 
         parts = pipeline.stream(question, history)
         rewrite_usd = pipeline.max_rewrite_usd if history else 0.0  # its real cost comes with the articles
+        writing = False
         try:
             found = next(parts)
             rewrite_usd = found["usd"]
@@ -472,17 +473,18 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
                 fields |= {"rag.outcome": "blocked", "rag.cost_usd": round(usd, 6)}
                 return None, *settle(hold, usd)
             send({"type": "sources", "sources": listed(found["retrieved_ids"], set(), state["articles"])})
+            writing = True
             for part in parts:
                 if part["type"] == "text":
                     send(part)
                 else:
                     result = part
         except Exception as error:
-            # Google doesn't bill a request it answers with an error, so only the check and the rewrite count. After any
-            # other failure, such as a timeout, the answer may have been written and billed, so the most it could cost
-            # is counted.
-            free = isinstance(error, (APIError, GoogleAPIError))
-            settle(hold, checked_usd() + rewrite_usd if free else most_usd())
+            # Only the check and the rewrite count if the writer never started, as when the safety check fails, or if
+            # Google answered it with an error, which isn't billed. After any other failure, such as a timeout, the
+            # answer may have been written and billed, so the most it could cost is counted.
+            unwritten = not writing or isinstance(error, (APIError, GoogleAPIError))
+            settle(hold, checked_usd() + rewrite_usd if unwritten else most_usd())
             fields |= {"rag.outcome": "error", "error.type": type(error).__qualname__}
             raise HTTPException(502, "Something went wrong while answering. Please try again.") from error
         result["usd"] += verdict["usd"]

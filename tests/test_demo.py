@@ -425,12 +425,26 @@ def test_a_question_the_safety_check_stops_is_never_answered_and_costs_only_the_
     assert saved(tmp_path) == {"date": today(), "usd": 0.002, "total": 0.002, "held": {}}
 
 
-def test_nothing_is_written_when_the_safety_check_cannot_run_and_the_most_it_could_cost_counts(tmp_path):
-    busy = APIError(429, {"error": {"message": "Resource exhausted"}})
-    with demo(tmp_path, safety=FakeSafety(fail=busy, max_usd=0.01)) as (client, pipeline, _):
+@pytest.mark.parametrize("error", [APIError(429, {"error": {"message": "Resource exhausted"}}), TimeoutError()])
+def test_nothing_is_written_when_the_safety_check_cannot_run_and_the_most_it_could_cost_counts(tmp_path, error):
+    with demo(tmp_path, safety=FakeSafety(fail=error, max_usd=0.01)) as (client, pipeline, _):
         assert ask(client, "How do I connect my domain?").status_code == 502
     assert pipeline.asked == []
     assert saved(tmp_path) == {"date": today(), "usd": 0.01, "total": 0.01, "held": {}}
+
+
+def test_a_follow_up_that_times_out_before_its_articles_are_found_pays_for_the_check_and_the_rewrite(tmp_path):
+    def stream(question, history):
+        raise TimeoutError
+        yield
+
+    pipeline = FakePipeline()
+    pipeline.max_rewrite_usd = 0.005
+    pipeline.stream = stream
+    with demo(tmp_path, pipeline, FakeSafety(usd=0.001, max_usd=0.01)) as (client, _, _):
+        body = {"question": "and on mobile?", "history": [{"question": "one", "answer": "two"}]}
+        assert client.post("/api/ask", json=body).status_code == 502
+    assert saved(tmp_path) == {"date": today(), "usd": 0.006, "total": 0.006, "held": {}}
 
 
 def test_the_hold_covers_the_safety_check_and_an_answer_google_refuses_still_pays_for_it(tmp_path):
