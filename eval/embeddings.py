@@ -12,6 +12,7 @@ import argparse
 import base64
 import functools
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -111,8 +112,20 @@ def batches(texts):
 
 
 @functools.cache
-def client():
+def _client():
     return genai.Client(vertexai=True, project=PROJECT, location="global")
+
+
+_CLIENT_LOCK = threading.Lock()
+
+
+def client():
+    """One client for the whole process. Without the lock, two threads asking for the first one at the same moment each
+    make one, and the one the cache doesn't keep is thrown away mid-request, which closes its connection ("Cannot send a
+    request, as the client has been closed"). The demo's safety check and search start together, so its first question
+    after every start did that."""
+    with _CLIENT_LOCK:
+        return _client()
 
 
 def with_retries(call, attempts=5):
