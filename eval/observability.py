@@ -82,12 +82,15 @@ def embedding(model):
 
 
 @contextmanager
-def generation(model):
-    """The Gemini call that writes the answer, with its time in gen_ai.client.inference.duration."""
+def generation(model, stage_name="write"):
+    """A Gemini call that generates text, with its time in gen_ai.client.inference.duration.
+
+    Writing the answer is stage "write". The demo's safety check and follow-up rewrite are "safety" and "rewrite".
+    """
     attributes = gen_ai_attributes("generate_content", model)
     started = time.perf_counter()
     error = {}
-    with stage("write", f"generate_content {model}", SpanKind.CLIENT, attributes) as span:
+    with stage(stage_name, f"generate_content {model}", SpanKind.CLIENT, attributes) as span:
         try:
             yield span
         except Exception as exception:

@@ -70,6 +70,12 @@ details.why li.uncited a { color: var(--muted); }
 .badge { font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 4px;
   padding: 0 5px; margin-left: 6px; white-space: nowrap; }
 .meta { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.rating { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.rating button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+.rating button:hover, .rating button:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.rating button:disabled { opacity: 0.5; cursor: default; }
+.start-over { margin-top: 16px; }
 
 .composer { position: sticky; bottom: 0; background: linear-gradient(to top, var(--paper) 85%, transparent);
   padding: 14px 0 10px; }

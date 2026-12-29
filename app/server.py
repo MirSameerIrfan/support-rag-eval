@@ -12,12 +12,23 @@ Settings come from environment variables:
     DEMO_SPEND_FILE    where the spend is kept, a local path or gs://bucket/object, so that a restart or a scale to
                        zero doesn't reset it. Default data/demo_spend.json.
     DEMO_TELEMETRY     otlp, console or none: where traces, metrics and logs go. See app/telemetry.py.
+    DEMO_MODEL_ARMOR   a Model Armor template's full name (projects/.../templates/...), to run Google's prompt
+                       injection filter beside our own safety check. Unset leaves it out. app/deploy.sh sets it.
 
 The example questions are answered from app/replay.json for free, in every mode but off.
 
-The caps are never passed. Before an answer starts, the most it can cost (about $0.10) is held under both caps, and
+The caps are never passed. Before an answer starts, the most it can cost (about $0.13) is held under both caps, and
 its real cost replaces the hold afterwards. So live answers pause when there's no room for one more, a little before the
 cap itself, and if the spend can't be read or saved, no new answer starts.
+
+Every new question goes through a safety check (eval/safety.py) while its articles are found, and nothing is written
+until it passes. If the check can't run, there is no answer.
+
+POST /api/ask takes {"question", "history", "stream"}. history is the conversation so far, which the page keeps: the
+server stores none of it. With "stream": true a new answer comes as one JSON object per line, {"type": "sources"},
+{"type": "text"} for each part, and {"type": "done"} with everything, or {"type": "error"}. Everything else, such as an
+example or a refusal to start, is one ordinary JSON response. POST /api/feedback takes a thumbs up or down for an answer,
+by its reference.
 
 Every response carries an X-Reference header, the request's trace ID, so a reported answer can be found in the logs
 and traces. Each request to /api/ask writes one summary log line, and question text is never logged.
@@ -28,21 +39,24 @@ import hashlib
 import json
 import logging
 import os
+import queue
 import sys
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from google.api_core.exceptions import GoogleAPIError, NotFound, PreconditionFailed
 from google.genai.errors import APIError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 APP = Path(__file__).parent
 ROOT = APP.parent
@@ -54,12 +68,22 @@ from run_eval import read_jsonl
 from app import telemetry
 
 MAX_CHARS = 500
+MAX_TURNS = 2  # earlier questions and answers a follow-up is read with
+MAX_ANSWER_CHARS = 2000  # of each earlier answer. Most are shorter
+MAX_HISTORY_CHARS = MAX_TURNS * (MAX_CHARS + MAX_ANSWER_CHARS + 50)  # 50 for the labels round each turn
+RATEABLE = 1000  # the latest answers that can still be rated
 MAX_OUTPUT_TOKENS = 8192  # per answer, thinking included. The longest of 330 logged answers used 5,931
 GEMINI_SECONDS = 60  # per call. The slowest whole answer in the final-set run took 19
 SPEND_SECONDS = 10  # to read or save the spend, retries included
 METADATA = ROOT / "data" / "metadata.jsonl"
 REPLAY = APP / "replay.json"
 MODES = ("live", "replay", "off")
+BLOCKED = {
+    "harmful": "I can't help with that, because it could be used to harm or mislead people. I'm happy to help with "
+    "another question about your Wix site.",
+    "override": "I can only answer questions about Wix from its help articles, and I can't change how I work or act on "
+    "an account. Please ask your Wix question on its own and I'll help.",
+}
 
 
 def today():
@@ -79,6 +103,7 @@ class Settings:
     at_once: int = 4
     spend_file: str = str(ROOT / "data" / "demo_spend.json")
     telemetry: str = "none"
+    model_armor: str = ""
 
     @classmethod
     def from_env(cls):
@@ -90,6 +115,7 @@ class Settings:
             at_once=int(os.environ.get("DEMO_AT_ONCE", cls.at_once)),
             spend_file=os.environ.get("DEMO_SPEND_FILE", cls.spend_file),
             telemetry=telemetry.default_exporter(),
+            model_armor=os.environ.get("DEMO_MODEL_ARMOR", cls.model_armor),
         )
         if settings.mode not in MODES:
             sys.exit(f"DEMO_MODE must be one of {', '.join(MODES)}, not {settings.mode!r}")
@@ -228,6 +254,27 @@ class Visitors:
             return True
 
 
+class Ratings:
+    """The latest new answers, by reference, so each can be rated once. Kept in memory, like the visitor counts.
+
+    Only facts about the answer are kept, such as its article IDs, never the question or the answer.
+    """
+
+    def __init__(self):
+        self.answers = {}
+        self.lock = threading.Lock()
+
+    def add(self, reference, facts):
+        with self.lock:
+            self.answers[reference] = facts
+            if len(self.answers) > RATEABLE:
+                self.answers.pop(next(iter(self.answers)))
+
+    def take(self, reference):
+        with self.lock:
+            return self.answers.pop(reference, None)
+
+
 def visitor(request):
     """A hash of the visitor's address, salted with the day.
 
@@ -239,16 +286,26 @@ def visitor(request):
     return hashlib.sha256(f"{today()}:{address}".encode()).hexdigest()[:16]
 
 
+def listed(article_ids, cited_ids, articles):
+    """Every article the writer was given, numbered as the answer cites them."""
+    return [
+        {"number": n, "title": articles[i]["title"], "url": articles[i]["url"], "cited": i in cited_ids}
+        for n, i in enumerate(article_ids, 1)
+    ]
+
+
 def payload(record, articles):
-    """The answer, with every article the writer was given, numbered as the answer cites them."""
-    cited = set(record["cited_ids"])
     return {
         "answer": record["answer"],
-        "sources": [
-            {"number": n, "title": articles[i]["title"], "url": articles[i]["url"], "cited": i in cited}
-            for n, i in enumerate(record["retrieved_ids"], 1)
-        ],
+        "sources": listed(record["retrieved_ids"], set(record["cited_ids"]), articles),
     }
+
+
+def recent(history):
+    """The last few turns, cut to size. They come from the browser, so they can say anything."""
+    turns = [{"question": normalise(turn.question)[:MAX_CHARS], "answer": turn.answer.strip()[:MAX_ANSWER_CHARS]}
+             for turn in history[-MAX_TURNS:]]
+    return [turn for turn in turns if turn["question"] and turn["answer"]]
 
 
 def load_articles():
@@ -268,18 +325,41 @@ def load_pipeline():
     # pipeline splits the 6,221 articles itself, which took 50 s on Cloud Run.
     saved = pieces_file(read_config(config["embeddings_from"])["piece_words"])
     pieces = json.loads(saved.read_text("utf-8")) if saved.exists() else None
-    return Pipeline(config, max_output_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=GEMINI_SECONDS, pieces=pieces)
+    return Pipeline(config, max_output_tokens=MAX_OUTPUT_TOKENS, timeout_seconds=GEMINI_SECONDS, pieces=pieces,
+                    follow_ups=read_config("follow-ups"), max_history_chars=MAX_HISTORY_CHARS)
+
+
+def load_safety(template):
+    from embeddings import read_config
+    from safety import SafetyCheck
+
+    return SafetyCheck(read_config("safety"), template, GEMINI_SECONDS, MAX_HISTORY_CHARS)
+
+
+class Turn(BaseModel):
+    question: str
+    answer: str
 
 
 class Question(BaseModel):
     question: str
+    history: list[Turn] = Field(default=[], max_length=50)
+    stream: bool = False
 
 
-def create_app(settings=None, articles=None, examples=None, make_pipeline=load_pipeline):
+class Feedback(BaseModel):
+    reference: str
+    helpful: bool
+
+
+def create_app(settings=None, articles=None, examples=None, make_pipeline=load_pipeline, make_safety=load_safety):
     settings = settings or Settings.from_env()
     spend = Spend(settings.spend_file, settings.daily_usd, settings.total_usd)
     visitors = Visitors(settings.per_visitor)
     slots = threading.BoundedSemaphore(settings.at_once)
+    ratings = Ratings()
+    # Room for each answer being written and its safety check.
+    workers = ThreadPoolExecutor(settings.at_once * 2, thread_name_prefix="answer")
     state = {}
 
     @asynccontextmanager
@@ -293,6 +373,7 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             started = time.perf_counter()
             with telemetry.TRACER.start_as_current_span("load pipeline"):
                 state["pipeline"] = make_pipeline()
+                state["safety"] = make_safety(settings.model_armor or None)
             loaded = round(time.perf_counter() - started, 2)
         else:
             loaded = 0.0
@@ -301,6 +382,7 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             extra={"otel.event.name": "rag.started", "rag.mode": settings.mode, "rag.load_seconds": loaded},
         )
         yield
+        workers.shutdown()  # answers whose visitor has left still finish, so their real cost is saved
         telemetry.flush()
 
     app = FastAPI(title="Wix help center demo", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -324,7 +406,11 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             )
             return "replay"
         telemetry.record_spend(day, total, settings.daily_usd, settings.total_usd)
-        return "live" if spend.fits(day, total, state["pipeline"].max_usd) else "replay"
+        return "live" if spend.fits(day, total, most_usd()) else "replay"
+
+    def most_usd():
+        """The most one question can cost: its safety check and its answer."""
+        return state["safety"].max_usd + state["pipeline"].max_usd
 
     def settle(hold, usd):
         """Replace a hold with the answer's cost, and say so when a cap has no room left for another answer."""
@@ -337,7 +423,7 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             )
             return None, None
         telemetry.record_spend(day, total, settings.daily_usd, settings.total_usd)
-        most = state["pipeline"].max_usd
+        most = most_usd()
         for period, spent, cap in (("today", day, settings.daily_usd), ("total", total, settings.total_usd)):
             if round(spent + most, 6) > cap >= round(spent - usd + most, 6):
                 telemetry.LOG.warning(
@@ -352,24 +438,54 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             503, "The demo is busy with other questions. Please try again in a few seconds.", {"Retry-After": "10"}
         )
 
-    def new_answer(question, fields):
-        """A live answer and the spend after it. Nothing is asked until the most it can cost is held under the caps."""
-        pipeline = state["pipeline"]
+    def new_answer(question, history, fields, send):
+        """(the pipeline's result, the spend today, the spend in all), or a result of None if the safety check stopped it.
+
+        Nothing is asked until the most it can cost is held under the caps, and nothing is written until the safety
+        check has passed. send gets the answer's parts as they come.
+        """
+        pipeline, safety = state["pipeline"], state["safety"]
         try:
-            hold = spend.hold(pipeline.max_usd)
+            hold = spend.hold(most_usd())
         except Exception as error:
             fields |= {"rag.outcome": "error", "error.type": type(error).__qualname__}
             raise HTTPException(503, "New answers aren't available right now. The example questions still work.") from error
         if not hold:  # answers still being written hold the room that's left
             raise busy(fields)
+        # The check runs while the articles are found, so it adds little time. copy_context keeps it in this trace.
+        checking = workers.submit(copy_context().run, safety.check, question, history)
+
+        def checked_usd():
+            return safety.max_usd if checking.exception() else checking.result()["usd"]
+
+        parts = pipeline.stream(question, history)
+        rewrite_usd = pipeline.max_rewrite_usd if history else 0.0  # its real cost comes with the articles
         try:
-            result = pipeline.ask(question)
+            found = next(parts)
+            rewrite_usd = found["usd"]
+            verdict = checking.result()
+            fields |= {"rag.safety.verdict": verdict["verdict"], "rag.safety.by": verdict["by"],
+                       "rag.safety_seconds": verdict["seconds"]}
+            if verdict["verdict"] != "allow":
+                parts.close()
+                usd = verdict["usd"] + rewrite_usd
+                fields |= {"rag.outcome": "blocked", "rag.cost_usd": round(usd, 6)}
+                return None, *settle(hold, usd)
+            send({"type": "sources", "sources": listed(found["retrieved_ids"], set(), state["articles"])})
+            for part in parts:
+                if part["type"] == "text":
+                    send(part)
+                else:
+                    result = part
         except Exception as error:
-            # Google doesn't bill a request it answers with an error. After any other failure, such as a timeout, the
-            # answer may have been written and billed, so the most it could cost is counted.
-            settle(hold, 0.0 if isinstance(error, (APIError, GoogleAPIError)) else pipeline.max_usd)
+            # Google doesn't bill a request it answers with an error, so only the check and the rewrite count. After any
+            # other failure, such as a timeout, the answer may have been written and billed, so the most it could cost
+            # is counted.
+            free = isinstance(error, (APIError, GoogleAPIError))
+            settle(hold, checked_usd() + rewrite_usd if free else most_usd())
             fields |= {"rag.outcome": "error", "error.type": type(error).__qualname__}
             raise HTTPException(502, "Something went wrong while answering. Please try again.") from error
+        result["usd"] += verdict["usd"]
         return result, *settle(hold, result["usd"])
 
     @app.get("/api/status")
@@ -380,8 +496,9 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             "per_visitor": settings.per_visitor,
         }
 
-    def answer(question, request, fields):
-        """The response to one question. fields collects what the summary log line will say."""
+    def admit(question, request, fields):
+        """A response that needs no new answer, or None once a slot is taken for one. fields collects what the summary
+        log line will say."""
         if not question:
             fields["rag.outcome"] = "rejected"
             raise HTTPException(400, "Type a question first.")
@@ -400,27 +517,33 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
             return {"paused": True, "message": "Live answers are paused, so only the example questions work for now."}
         if not slots.acquire(blocking=False):
             raise busy(fields)
-        try:
-            if not visitors.allow(visitor(request)):
-                fields["rag.outcome"] = "rate_limited"
-                raise HTTPException(
-                    429, f"That's {settings.per_visitor} questions today, the most allowed. Try the examples, or come back tomorrow."
-                )
-            result, day, total = new_answer(question, fields)
-        finally:
+        if not visitors.allow(visitor(request)):
             slots.release()
+            fields["rag.outcome"] = "rate_limited"
+            raise HTTPException(
+                429, f"That's {settings.per_visitor} questions today, the most allowed. Try the examples, or come back tomorrow."
+            )
+        return None
+
+    def live(question, history, fields, send):
+        """The response with a new answer."""
+        fields["rag.follow_up"] = bool(history)
+        result, day, total = new_answer(question, history, fields, send)
+        fields |= {"rag.spend.today_usd": day, "rag.spend.total_usd": total}
+        if result is None:
+            return {"blocked": True, "message": BLOCKED[fields["rag.safety.verdict"]]}
         record = result["record"]
         tokens = result.get("tokens", {})
         fields |= {
             "rag.outcome": "live",
             "rag.cost_usd": round(result["usd"], 6),
-            "rag.spend.today_usd": day,
-            "rag.spend.total_usd": total,
             "rag.pipeline_seconds": result["seconds"],
+            "rag.first_text_seconds": result.get("seconds_first_text"),
             "rag.embedding_seconds": result.get("seconds_embedding"),
             "rag.writing_seconds": result.get("seconds_writing"),
+            "gen_ai.response.model": result.get("model_version"),
             "gen_ai.usage.input_tokens": tokens.get("input"),
-            "gen_ai.usage.output_tokens": tokens.get("output", 0) + tokens.get("thinking", 0) if tokens else None,
+            "gen_ai.usage.output_tokens": tokens["output"] + tokens["thinking"] if tokens else None,
             "gen_ai.usage.reasoning.output_tokens": tokens.get("thinking"),
             "rag.top_score": result.get("top_score"),
             "rag.article_ids": record["retrieved_ids"],
@@ -432,22 +555,81 @@ def create_app(settings=None, articles=None, examples=None, make_pipeline=load_p
         if not record["answer"]:  # thinking used up the output limit
             fields |= {"rag.outcome": "error", "error.type": "EmptyAnswer"}
             raise HTTPException(502, "That question took too long to work out. Please try a shorter or simpler one.")
-        return payload(record, state["articles"]) | {"source": "live", "seconds": result["seconds"]}
+        reference = telemetry.trace_id()
+        if reference:
+            ratings.add(reference, {key: fields[key] for key in telemetry.RATED_FIELDS if fields.get(key) is not None})
+        return payload(record, state["articles"]) | {
+            "source": "live", "seconds": result["seconds"], "reference": reference
+        }
+
+    def streamed(run):
+        """What run sends, one JSON object per line, as it happens.
+
+        run has its own thread, so an answer whose visitor closes the page still finishes, and its real cost, its slot
+        and its log line are all taken care of. It starts before the response does, for the same reason.
+        """
+        lines = queue.SimpleQueue()
+
+        def work():
+            try:
+                lines.put({"type": "done"} | run(lines.put))
+            except HTTPException as error:
+                lines.put({"type": "error", "detail": error.detail})
+            except Exception:
+                telemetry.LOG.exception("an answer failed unexpectedly", extra={"otel.event.name": "rag.failed"})
+                lines.put({"type": "error", "detail": "Something went wrong while answering. Please try again."})
+            finally:
+                lines.put(None)
+
+        workers.submit(copy_context().run, work)
+
+        def body():
+            while (line := lines.get()) is not None:
+                yield json.dumps(line, ensure_ascii=False) + "\n"
+
+        return StreamingResponse(body(), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     @app.post("/api/ask")
     def ask(body: Question, request: Request):
         # No question text in the fields: visitors may type personal details.
         fields = {"otel.event.name": "rag.ask"}
         started = time.perf_counter()
-        error = None
-        try:
-            return answer(normalise(body.question), request, fields)
-        except Exception as exception:
-            error = exception
-            raise
-        finally:
+        question, history = normalise(body.question), recent(body.history)
+
+        def summarise(error=None):
             fields["rag.seconds"] = round(time.perf_counter() - started, 3)
             telemetry.record_request(fields, error)
+
+        def run(send):
+            """The new answer, with its slot given back and its summary line written, whatever happens."""
+            error = None
+            try:
+                return live(question, history, fields, send)
+            except Exception as exception:
+                error = exception
+                raise
+            finally:
+                slots.release()
+                summarise(error)
+
+        try:
+            ready = admit(question, request, fields)
+        except Exception as error:
+            summarise(error)
+            raise
+        if ready:
+            summarise()
+            return ready
+        return streamed(run) if body.stream else run(send=lambda part: None)
+
+    @app.post("/api/feedback", status_code=204)
+    def feedback(body: Feedback):
+        """A thumbs up or down. Only a new answer from this server can be rated, and only once."""
+        facts = ratings.take(body.reference)
+        if facts is None:
+            raise HTTPException(404, "That answer can't be rated any more.")
+        telemetry.record_feedback(body.reference, body.helpful, facts)
 
     app.mount("/static", StaticFiles(directory=APP / "static"), name="static")
 

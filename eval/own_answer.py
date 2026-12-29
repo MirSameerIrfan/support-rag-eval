@@ -22,7 +22,7 @@ import re
 import statistics
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from functools import partial
@@ -43,15 +43,16 @@ from embeddings import (
     store,
     with_retries,
 )
+from follow_ups import conversation, most_rewrite_usd, standalone
 from google.genai import types
+from google.genai.errors import APIError
 from graders import HTML, article_text, judge_refusal, source_articles
 from metrics import all_at, hit_at, sign_test
 from observability import embedding, generation, record_generation, record_search, stage
 from own_search import EmbeddingSearch
+from prices import PRICES, usage_and_cost
 from run_eval import RESULTS, read_jsonl
 
-# USD per million tokens, input and output. Thinking is billed as output.
-PRICES = {"gemini-3.5-flash": (1.50, 9.00)}
 # For estimates: $0.0244 an answer on 80 tuning questions, rounded up.
 USD_PER_ANSWER = 0.025
 # What best is compared with on the final set: Google's default setup, run once by run_eval.py.
@@ -82,9 +83,11 @@ def thinking(config):
     return types.ThinkingConfig(thinking_level=level.upper()) if level else None
 
 
-def prompt(question, sources):
+def prompt(question, sources, history=()):
+    """What the writer reads. Without history, as in every eval run, it's exactly the prompt best was tested with."""
     articles = "\n\n".join(f"[{n}] {text}" for n, text in enumerate(sources, 1))
-    return f"## Help articles\n\n{articles}\n\n## Customer's question\n\n{question}"
+    earlier = f"## Earlier in this conversation\n\n{conversation(history)}\n\n" if history else ""
+    return f"## Help articles\n\n{articles}\n\n{earlier}## Customer's question\n\n{question}"
 
 
 def most_usd(config, max_output_tokens):
@@ -98,18 +101,32 @@ def most_usd(config, max_output_tokens):
     return (input_tokens * price_in + max_output_tokens * price_out) / 1e6
 
 
+class BrokenStream(Exception):
+    """Gemini stopped partway through an answer. Unlike a call it refuses, what it had written may be billed."""
+
+
 class Pipeline:
-    def __init__(self, config, max_output_tokens=None, timeout_seconds=None, pieces=None):
+    def __init__(self, config, max_output_tokens=None, timeout_seconds=None, pieces=None, follow_ups=None,
+                 max_history_chars=0):
         """The demo sets both limits, so it knows the most an answer can cost and take. Eval runs set neither, which
         keeps best exactly as tested.
 
         pieces is {piece ID: text}. The demo passes the ones its image saved (app/build_pieces.py); otherwise they're
         split from the articles here, which takes a few seconds.
+
+        follow_ups is the config that rewrites a follow-up question for the search (follow_ups.py). Only the demo has
+        conversations, so only the demo passes it, with the most conversation it will ever send.
         """
         self.config = config
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
-        self.max_usd = most_usd(config, max_output_tokens) if max_output_tokens else None
+        self.follow_ups = follow_ups
+        self.max_rewrite_usd = most_rewrite_usd(follow_ups, max_history_chars) if follow_ups else 0.0
+        self.max_usd = None
+        if max_output_tokens:
+            # The writer reads the conversation too. One token per character is more than any it will really be.
+            history_usd = max_history_chars * PRICES[config["writer"]][0] / 1e6
+            self.max_usd = most_usd(config, max_output_tokens) + history_usd + self.max_rewrite_usd
         search_config = read_config(config["embeddings_from"])
         self.search_config = search_config
         self.search = EmbeddingSearch(saved(store(search_config)))
@@ -126,11 +143,73 @@ class Pipeline:
     def ask(self, question):
         """One answer. Each stage is a span when the OpenTelemetry SDK is installed (observability.py)."""
         started = time.perf_counter()
-        sc = self.search_config
+        found = self._find(question)
         writer = self.config["writer"]
+        writing = time.perf_counter()
+        with generation(writer) as span:
+            response = with_retries(
+                lambda: client().models.generate_content(**self._request(question, found["sources"]))
+            )
+            tokens, usd = usage_and_cost(response.usage_metadata, writer)
+            record_generation(span, response, writer, tokens, usd)
+        return self._result(response.text or "", found, question, started, writing, tokens, usd, response.model_version)
+
+    def stream(self, question, history=()):
+        """The same answer in parts, for the demo's page. history is the conversation so far, oldest first, as
+        [{"question", "answer"}]. Yields:
+
+            {"type": "found", "retrieved_ids", "usd"}    the articles, before anything is written, so a caller that
+                                                         stops here never starts the writer. usd is the cost so far
+            {"type": "text", "text"}                     the answer as it's written
+            {"type": "result", ...}                      what ask() returns, plus seconds_first_text
+
+        A follow-up is rewritten to stand on its own before the search. A first question is searched as it's typed,
+        because rephrasing made search worse (E2).
+        """
+        started = time.perf_counter()
+        query, usd = question, 0.0
+        if history:
+            query, usd = standalone(question, history, self.follow_ups, self.timeout_seconds)
+        found = self._find(query)
+        yield {"type": "found", "retrieved_ids": found["article_ids"], "usd": usd}
+
+        writer = self.config["writer"]
+        request = self._request(question, found["sources"], history)
+        writing = time.perf_counter()
+        first_text, parts, usage = None, [], None
+        with generation(writer) as span:
+
+            def begin():  # nothing is sent until the first part is asked for, so that's what has to be retried
+                chunks = iter(client().models.generate_content_stream(**request))
+                return next(chunks, None), chunks
+
+            chunk, rest = with_retries(begin)
+            while chunk:
+                usage = chunk.usage_metadata or usage  # each part's count covers the ones before it
+                if chunk.text:
+                    first_text = first_text or time.perf_counter() - started
+                    parts.append(chunk.text)
+                    yield {"type": "text", "text": chunk.text}
+                last = chunk
+                try:
+                    chunk = next(rest, None)
+                except APIError as error:
+                    raise BrokenStream(str(error)) from error
+            if not usage or usage.prompt_token_count is None:
+                raise BrokenStream("the answer ended without its token counts")
+            tokens, writing_usd = usage_and_cost(usage, writer)
+            record_generation(span, last, writer, tokens, writing_usd)
+        result = self._result("".join(parts), found, query, started, writing, tokens, usd + writing_usd,
+                              last.model_version)
+        yield {"type": "result", "seconds_first_text": round(first_text, 2) if first_text else None} | result
+
+    def _find(self, query):
+        """The articles for a search query, and what the writer reads from each."""
+        started = time.perf_counter()
+        sc = self.search_config
         with embedding(sc["embedding_model"]):
             vector = np.asarray(
-                embed([as_query(question)], sc["embedding_model"], sc["dimensions"], self.timeout_seconds)[0]
+                embed([as_query(query)], sc["embedding_model"], sc["dimensions"], self.timeout_seconds)[0]
             )
         embedded = time.perf_counter() - started
         with stage("search") as span:
@@ -149,30 +228,23 @@ class Pipeline:
                 for i in article_ids
             ]
             span.set_attribute("rag.context_words", sum(len(source.split()) for source in sources))
-        writing = time.perf_counter()
-        with generation(writer) as span:
-            response = with_retries(
-                lambda: client().models.generate_content(
-                    model=writer,
-                    contents=prompt(question, sources),
-                    config=types.GenerateContentConfig(
-                        system_instruction=self.config["instructions"],
-                        thinking_config=thinking(self.config),
-                        max_output_tokens=self.max_output_tokens,  # thinking counts towards it
-                        http_options=http_options(self.timeout_seconds),
-                    ),
-                )
-            )
-            usage = response.usage_metadata
-            tokens = {
-                "input": usage.prompt_token_count,
-                "output": usage.candidates_token_count or 0,
-                "thinking": usage.thoughts_token_count or 0,
-            }
-            price_in, price_out = PRICES[writer]
-            usd = (tokens["input"] * price_in + (tokens["output"] + tokens["thinking"]) * price_out) / 1e6
-            record_generation(span, response, writer, tokens, usd)
-        text = response.text or ""
+        return {"article_ids": article_ids, "sources": sources, "top_score": top_score, "seconds": embedded}
+
+    def _request(self, question, sources, history=()):
+        return {
+            "model": self.config["writer"],
+            "contents": prompt(question, sources, history),
+            "config": types.GenerateContentConfig(
+                system_instruction=self.config["instructions"],
+                thinking_config=thinking(self.config),
+                max_output_tokens=self.max_output_tokens,  # thinking counts towards it
+                http_options=http_options(self.timeout_seconds),
+            ),
+        }
+
+    @staticmethod
+    def _result(text, found, query, started, writing, tokens, usd, model_version):
+        article_ids = found["article_ids"]
         record = {
             "answer": text,
             "state": "SUCCEEDED" if text else "FAILED",
@@ -181,16 +253,18 @@ class Pipeline:
             "claims": [],
             "cited_ids": cited(text, article_ids),
             "retrieved_ids": article_ids,
-            "titles": {i: source.splitlines()[0] for i, source in zip(article_ids, sources, strict=True)},
-            "searches": [question],
+            "titles": {i: source.splitlines()[0] for i, source in zip(article_ids, found["sources"], strict=True)},
+            "searches": [query],
         }
         return {
             "seconds": round(time.perf_counter() - started, 2),
-            "seconds_embedding": round(embedded, 2),
+            "seconds_embedding": round(found["seconds"], 2),
             "seconds_writing": round(time.perf_counter() - writing, 2),
-            "top_score": round(top_score, 4),
+            "top_score": round(found["top_score"], 4),
             "tokens": tokens,
             "usd": usd,
+            # The version Google says answered, which can differ from the writer the config asks for.
+            "model_version": model_version,
             "record": record,
         }
 
@@ -282,6 +356,9 @@ def summarise(questions, run_id, compare_with):
             lambda side: sum(bool(cites(side, q) & set(q["article_ids"])) for q in answerable)
         ),
         "answers citing nothing": both(lambda side: sum(not cites(side, q) for q in answerable)),
+        "model versions that answered": dict(
+            Counter(calls["ours"][q["id"]].get("model_version") or "not recorded" for q in asked)
+        ),
         "usd per answer": round(statistics.mean(calls["ours"][q["id"]]["usd"] for q in asked), 5),
         "tokens per answer": {
             key: round(statistics.mean(calls["ours"][q["id"]]["tokens"][key] for q in asked))
@@ -314,7 +391,7 @@ def main():
         print(result["record"]["answer"], "\n")
         for i in result["record"]["retrieved_ids"]:
             print(("cited  " if i in result["record"]["cited_ids"] else "       ") + result["record"]["titles"][i])
-        print(f"\n{result['seconds']} s, ${result['usd']:.4f}, tokens {result['tokens']}")
+        print(f"\n{result['seconds']} s, ${result['usd']:.4f}, tokens {result['tokens']}, by {result['model_version']}")
         return
 
     run_id = f"{args.config}_{args.set}_1"

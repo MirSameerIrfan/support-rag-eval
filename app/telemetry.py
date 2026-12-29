@@ -45,6 +45,7 @@ REQUESTS = METER.create_counter("rag.requests", unit="{request}", description="Q
 ANSWERS = METER.create_counter(
     "rag.answers", unit="{answer}", description="New answers, by whether they open with a gap and cite an article"
 )
+FEEDBACK = METER.create_counter("rag.feedback", unit="{rating}", description="Answers rated by visitors")
 SPEND = METER.create_gauge("rag.spend.usd", unit="{USD}", description="Spent on new answers, today (UTC) and in all")
 SPEND_CAP = METER.create_gauge("rag.spend_cap.usd", unit="{USD}", description="Where live answers pause")
 
@@ -55,7 +56,11 @@ VIEWS = [
 ]
 
 # Attributes that also go on the request's span, so a trace shows what happened without the logs.
-SPAN_FIELDS = ("rag.outcome", "rag.cost_usd", "rag.opens_with_gap", "rag.cited_count", "error.type")
+SPAN_FIELDS = ("rag.outcome", "rag.cost_usd", "rag.opens_with_gap", "rag.cited_count", "rag.safety.verdict",
+               "rag.follow_up", "error.type")
+# What a rating's log line repeats about its answer, so a bad one can be looked into without its question.
+RATED_FIELDS = ("rag.article_ids", "rag.cited_ids", "rag.top_score", "rag.opens_with_gap", "rag.follow_up",
+                "gen_ai.response.model")
 _providers = []
 
 
@@ -208,4 +213,13 @@ def record_request(fields, error=None):
         f"ask: {outcome}",
         extra=fields,
         exc_info=(type(cause), cause, cause.__traceback__) if failed and cause else None,
+    )
+
+
+def record_feedback(reference, helpful, facts):
+    """A visitor's thumbs up or down. rag.reference is the trace ID of the answer, not of this request."""
+    FEEDBACK.add(1, {"rag.helpful": helpful})
+    LOG.info(
+        "feedback: helpful" if helpful else "feedback: not helpful",
+        extra={"otel.event.name": "rag.feedback", "rag.helpful": helpful, "rag.reference": reference} | facts,
     )
