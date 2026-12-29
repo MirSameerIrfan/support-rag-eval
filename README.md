@@ -8,6 +8,8 @@ A support bot that answers questions from Wix's 6,221 help articles, a Python ha
 
 Both bots answered the same 250 held-out questions once, after every choice had been made on a separate tuning set. Google's bot ran as it comes. Its best tuned setup, one search with the customer's own words, had found more on the tuning set (159 of 200 against 147), so I also ran it once on the held-out questions. It found every needed article for the same 155 of 206, and my search beat it too (21 gained, 7 lost, p = 0.01). Full details are in the [scorecard](docs/scorecard.md), and how I measured all of it is in [docs/evaluation.md](docs/evaluation.md).
 
+![Google's bot against my pipeline on the 250 held-out questions](docs/images/final-results.png)
+
 | | Google's bot | My pipeline |
 | --- | --- | --- |
 | Correct answers, graded blind by hand (40 random questions) | 85% | 82% |

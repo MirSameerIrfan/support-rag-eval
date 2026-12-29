@@ -100,6 +100,8 @@ def scorecard(grades, compared):
         "",
         "## Summary",
         "",
+        "![Google's bot against my pipeline on the 250 held-out questions](images/final-results.png)",
+        "",
         "| | Google's bot | My pipeline |",
         "| --- | --- | --- |",
         both(

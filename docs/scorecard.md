@@ -7,6 +7,8 @@ Two support bots answered the same 250 held-out questions about Wix, once each, 
 
 ## Summary
 
+![Google's bot against my pipeline on the 250 held-out questions](images/final-results.png)
+
 | | Google's bot | My pipeline |
 | --- | --- | --- |
 | Correct answers, graded blind by hand (40 random questions) | 85% (34 of 40, likely 71% to 93%) | 82% (33 of 40, likely 68% to 91%) |
